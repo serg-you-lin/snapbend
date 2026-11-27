@@ -23,13 +23,13 @@ class TestToDxfIntegration(unittest.TestCase):
         flat = Cone(top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2).develop()
         result = flat.to_topo_result()
         self.assertTrue(result.is_valid, result.errors)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
 
     def test_cylinder_to_topo_result(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2).develop()
         result = flat.to_topo_result()
         self.assertTrue(result.is_valid, result.errors)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
 
     def test_bent_profile_to_topo_result_detects_bending_line(self):
         flat = BentProfile(
@@ -38,14 +38,14 @@ class TestToDxfIntegration(unittest.TestCase):
         ).develop()
         result = flat.to_topo_result()
         self.assertTrue(result.is_valid, result.errors)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 1)
 
     def test_faceted_cylinder_detects_seven_bending_lines(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True, n_facets=8).develop()
         result = flat.to_topo_result()
         self.assertTrue(result.is_valid, result.errors)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 7)
 
     def test_faceted_cone_detects_seven_bending_lines(self):
@@ -55,7 +55,7 @@ class TestToDxfIntegration(unittest.TestCase):
         ).develop()
         result = flat.to_topo_result()
         self.assertTrue(result.is_valid, result.errors)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 7)
 
     def test_cone_to_dxf_writes_file_with_notes(self, tmp_path=None):

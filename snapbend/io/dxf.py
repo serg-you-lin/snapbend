@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from ..model.section import FlangeQuote, Section
 
 
-def to_topo_result(flat: "FlatGeometry", tolerance: float = 0.05):
+def to_topo_result(flat: "FlatGeometry"):
     """
     Traduce `flat` in un Result passando da topo.load_geometry() +
     snapbend.flat.detect_flat() — stesso contratto di qualsiasi altra
@@ -39,7 +39,7 @@ def to_topo_result(flat: "FlatGeometry", tolerance: float = 0.05):
         ) from exc
 
     doc = topo.load_geometry(
-        flat.entities, tolerance=tolerance, source_path=flat.label,
+        flat.entities, source_path=flat.label,
     )
     from ..flat import detect_flat
     result = detect_flat(doc, features="all", label=flat.label)
@@ -54,7 +54,6 @@ def to_topo_result(flat: "FlatGeometry", tolerance: float = 0.05):
 def to_dxf(
     flat: "FlatGeometry",
     path: str,
-    tolerance: float = 0.05,
     annotate: bool = True,
     show_margin_reference: bool = False,
 ):
@@ -74,7 +73,7 @@ def to_dxf(
     import topo
     from ..flat.roles import LAYERS, ROLE_STYLES
 
-    result = to_topo_result(flat, tolerance=tolerance)
+    result = to_topo_result(flat)
     doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False)
 
     if annotate and flat.meta:
@@ -92,7 +91,6 @@ def to_json(
     path: str,
     material: Optional[str] = None,
     quantity: int = 1,
-    tolerance: float = 0.05,
     extra=None,
 ):
     """
@@ -111,7 +109,7 @@ def to_json(
     import topo
     from ..flat.part_fields import NOT_AVAILABLE, part_fields
 
-    result = to_topo_result(flat, tolerance=tolerance)
+    result = to_topo_result(flat)
     thickness = (flat.meta or {}).get("thickness") or 0.0
     topo.save_json(result, path, extra=part_fields(
         material=material if material is not None else NOT_AVAILABLE,
@@ -125,7 +123,6 @@ def write_section_dxf(
     section: "Section",
     quotes: List["FlangeQuote"],
     path: str,
-    tolerance: float = 0.05,
     quote_clearance: float = 8.0,
     annotate: bool = True,
 ):
@@ -148,7 +145,7 @@ def write_section_dxf(
     from ..flat.roles import LAYERS, ROLE_STYLES
 
     flat = section.section()
-    result = to_topo_result(flat, tolerance=tolerance)
+    result = to_topo_result(flat)
     doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False)
 
     _write_flange_quotes(doc_out, quotes, section.thickness, quote_clearance)
@@ -167,7 +164,6 @@ def write_part_dxf(
     quotes: Optional[List["FlangeQuote"]] = None,
     thickness: Optional[float] = None,
     include_header: bool = False,
-    tolerance: float = 0.05,
     quote_clearance: float = 8.0,
     margin: float = 20.0,
 ):
@@ -193,7 +189,7 @@ def write_part_dxf(
     import topo
     from ..flat.roles import LAYERS, ROLE_STYLES
 
-    result = to_topo_result(flat, tolerance=tolerance)
+    result = to_topo_result(flat)
     # Verde SCURO per il layer "SectionView", deliberatamente diverso dal
     # verde di OuterContour (color 3, la sagoma da tagliare): la vista in
     # sezione è solo riferimento, non va scambiata per la parte vera.

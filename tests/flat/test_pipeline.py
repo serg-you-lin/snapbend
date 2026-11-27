@@ -65,8 +65,8 @@ class TestPipelineBendingRoundtrip(unittest.TestCase):
     def test_002_reload_finds_one_part(self):
         reloaded = self.pipeline["reloaded_result"]
 
-        print(f"[reload] cluster_count={reloaded.cluster_count}")
-        self.assertEqual(reloaded.cluster_count, 1)
+        print(f"[reload] cluster_count={len(reloaded.clusters)}")
+        self.assertEqual(len(reloaded.clusters), 1)
 
     def test_003_bending_layer_survives_write(self):
         msp = self.pipeline["msp"]
@@ -100,7 +100,7 @@ class TestPipelineCountersinkPersistence(unittest.TestCase):
 
     def test_002_reload_still_has_one_part(self):
         self.assertEqual(
-            self.pipeline["reloaded_result"].cluster_count,
+            len(self.pipeline["reloaded_result"].clusters),
             1,
         )
 
@@ -179,8 +179,8 @@ class TestPipelineWriteIntegrity(unittest.TestCase):
     def test_001_only_one_outer_exists(self):
         reloaded = self.pipeline["reloaded_result"]
 
-        print(f"\n[write integrity] clusters={reloaded.cluster_count}")
-        self.assertEqual(reloaded.cluster_count, 1)
+        print(f"\n[write integrity] clusters={len(reloaded.clusters)}")
+        self.assertEqual(len(reloaded.clusters), 1)
 
     def test_002_no_extra_holes_created(self):
         reloaded = self.pipeline["reloaded_result"]

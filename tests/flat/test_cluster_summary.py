@@ -137,11 +137,10 @@ class TestSummaryMatchesGoldenFixtures(unittest.TestCase):
                 continue
             cfg_p = ex / "config" / f"{dxf.stem}.json"
             cfg = json.loads(cfg_p.read_text(encoding="utf-8")) if cfg_p.exists() else {}
-            tol = cfg.get("tolerance", 0.5)
             lm = {**GLOBAL_NAME_ROLES, **cfg.get("name_roles", {})}
             try:
                 result = detect_flat(topo_dxf.load_dxf(str(dxf), explode_inserts=True,
-                                   flatten_z=True, role_rules=topo.name_rules(lm)), features="all", tolerance=tol)
+                                   flatten_z=True, role_rules=topo.name_rules(lm)), features="all", max_gap=0.5)
             except Exception:
                 continue
             if not result.is_valid:

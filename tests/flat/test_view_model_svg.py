@@ -24,7 +24,7 @@ SPECIAL_LM = {"Piega": "bending", "bend": "bending", "MARK": "engrave",
 
 
 def _result(path, name_roles=None):
-    doc = topo_dxf.load_dxf(str(path), tolerance=0.5, role_rules=topo.name_rules(name_roles or {}))
+    doc = topo_dxf.load_dxf(str(path), role_rules=topo.name_rules(name_roles or {}))
     return detect_flat(doc, features="all")
 
 

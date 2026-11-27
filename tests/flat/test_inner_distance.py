@@ -49,7 +49,7 @@ class TestMinInnerDistance(unittest.TestCase):
     def test_il_layer_nel_dxf(self):
         doc = _piece()
         result = detect_flat(doc, "holes", min_inner_distance=8.0)
-        out = topo_dxf.to_dxf(result, doc, role_styles=ROLE_STYLES, layers=LAYERS)
+        out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
         self.assertIn(LAYER_INVALID, {e.dxf.layer for e in out.modelspace()})
 
     def test_l_area_netta_non_cambia(self):

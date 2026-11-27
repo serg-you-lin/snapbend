@@ -34,14 +34,14 @@ EXAMPLES_DIR = project_root / "tests" / "data" / "flat"
 GOLDEN_DXF_DIR = EXAMPLES_DIR / "golden"
 GOLDEN_JSON_DIR = GOLDEN_DXF_DIR / "process"
 
-DEFAULT_TOLERANCE = 0.5
 
 TOL_AREA = 0.1
 TOL_PERIMETER = 0.5
-TOL_SHAPE = 1.0
+TOL_SHAPE = 0.05
 
 
 
+GOLDEN_MAX_GAP = 0.5   # mm: era la `tolerance` dei golden, oggi è `max_gap`
 GLOBAL_NAME_ROLES = {
     "MARK": "engrave",
     "Signature": "engrave",
@@ -75,9 +75,9 @@ def _make_test(path):
             best_idx = None
             best_score = None
             for expected_idx in unmatched:
-                score = topo.to_shapely(actual_shape).symmetric_difference(
-                    expected_polys[expected_idx]
-                ).area
+                score = topo.to_shapely(actual_shape).boundary.hausdorff_distance(
+                    expected_polys[expected_idx].boundary
+                )
                 if best_score is None or score < best_score:
                     best_idx = expected_idx
                     best_score = score
@@ -111,13 +111,12 @@ def _make_test(path):
                 upgrade=True,
                 explode_inserts=True,
                 flatten_z=True,
-                tolerance=config.get("tolerance", DEFAULT_TOLERANCE),
                 role_rules=topo.name_rules(name_roles),
-            ), features="all", tolerance=config.get("tolerance", DEFAULT_TOLERANCE))
+            ), features="all", max_gap=GOLDEN_MAX_GAP)
 
         # --- cluster count ---
         self.assertEqual(
-            result.cluster_count,
+            len(result.clusters),
             golden["cluster_count"],
         )
 
@@ -362,9 +361,9 @@ MULTIPLI_PROC_DIR = MULTIPLI_DIR / "process"
 
 
 @lru_cache(maxsize=None)
-def _multipli_clusters(parent_path: Path, tolerance: float):
-    result = detect_flat(topo_dxf.load_dxf(parent_path, explode_inserts=True, tolerance=tolerance),
-                         features="all", tolerance=tolerance)
+def _multipli_clusters(parent_path: Path):
+    result = detect_flat(topo_dxf.load_dxf(parent_path, explode_inserts=True),
+                         features="all", max_gap=GOLDEN_MAX_GAP)
     return result.clusters if result.is_valid else []
 
 
@@ -378,15 +377,15 @@ def _make_multipli_test(path):
         config_path = MULTIPLI_DIR / "config" / f"{parent_path.stem}.json"
         config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
 
-        clusters = _multipli_clusters(parent_path, config.get("tolerance", DEFAULT_TOLERANCE))
+        clusters = _multipli_clusters(parent_path)
         self.assertLess(golden["part_index"], len(clusters), msg=f"{path.stem}: pezzo mancante")
         cluster = clusters[golden["part_index"]]
         label = path.stem
 
         self.assertAlmostEqual(round(cluster.area, 4), golden["area_mm2"], delta=TOL_AREA,
                                msg=f"{label} area")
-        self.assertLess(topo.to_shapely(cluster.outer).symmetric_difference(
-            shapely_wkt.loads(golden["outer_wkt"])).area, TOL_SHAPE, msg=f"{label} outer shape")
+        self.assertLess(topo.to_shapely(cluster.outer).boundary.hausdorff_distance(
+            shapely_wkt.loads(golden["outer_wkt"]).boundary), TOL_SHAPE, msg=f"{label} outer shape")
 
         layers = [role_to_dxf_layer(c.role, layers=LAYERS) for c in cluster.features("holes") + cluster.inners]
         self.assertEqual(Counter(layers), Counter(golden["inners_layers"]),

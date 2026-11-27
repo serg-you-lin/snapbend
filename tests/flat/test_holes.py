@@ -15,8 +15,8 @@ from snapbend.flat.holes import is_threaded_hole
 
 
 def make_arc(cx, cy, radius, start_angle, end_angle):
-    """Crea un ArcSeg con angoli in gradi."""
-    return topo.primitives.ArcSeg(
+    """Crea un arco (CircleSeg non pieno) con angoli in gradi."""
+    return topo.primitives.CircleSeg(
         center=(cx, cy),
         radius=radius,
         start_angle=math.radians(start_angle),

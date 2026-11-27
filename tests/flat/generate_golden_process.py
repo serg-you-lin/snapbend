@@ -29,8 +29,8 @@ DATA = Path(__file__).resolve().parent.parent / "data" / "flat"
 GOLDEN_DXF_DIR = DATA / "golden"
 GOLDEN_PROC_DIR = GOLDEN_DXF_DIR / "process"
 MULTIPLI_DIR = DATA / "golden_multipli"
+GOLDEN_MAX_GAP = 0.5   # mm: era la `tolerance` dei golden, oggi è `max_gap`
 MULTIPLI_PROC_DIR = MULTIPLI_DIR / "process"
-DEFAULT_TOLERANCE = 0.5
 GLOBAL_NAME_ROLES = {"MARK": "engrave", "Signature": "engrave"}
 
 
@@ -41,7 +41,7 @@ def _config(path: Path) -> dict:
 
 def _process(result, source_file: str) -> dict:
     """Metà di processo: quello che detect_flat() ha letto sul pezzo."""
-    golden = {"source_file": source_file, "cluster_count": result.cluster_count, "clusters": []}
+    golden = {"source_file": source_file, "cluster_count": len(result.clusters), "clusters": []}
     for cluster in result.clusters:
         holes  = sorted(cluster.features("holes"),  key=lambda x: x.area, reverse=True)
         inners = sorted(cluster.inners, key=lambda x: x.area, reverse=True)
@@ -86,11 +86,9 @@ def generate_single(force: bool, only: str = None) -> None:
         if out.exists() and not force:
             continue
         config = _config(dxf_path)
-        tol = config.get("tolerance", DEFAULT_TOLERANCE)
         roles = {**GLOBAL_NAME_ROLES, **config.get("name_roles", {})}
-        doc = topo_dxf.load_dxf(dxf_path, upgrade=True, explode_inserts=True, flatten_z=True,
-                             tolerance=tol, verbose=False, role_rules=topo.name_rules(roles))
-        result = detect_flat(doc, features="all", tolerance=tol)
+        doc = topo_dxf.load_dxf(dxf_path, upgrade=True, explode_inserts=True, flatten_z=True, verbose=False, role_rules=topo.name_rules(roles))
+        result = detect_flat(doc, features="all", max_gap=GOLDEN_MAX_GAP)
         if not result.is_valid:
             print(f"  SKIP (non valido): {dxf_path.name}")
             continue
@@ -104,9 +102,8 @@ def generate_multipli(force: bool, only: str = None) -> None:
                               if f.is_file() and f.suffix.lower() == ".dxf"):
         if only and parent_path.stem != only:
             continue
-        tol = _config(parent_path).get("tolerance", DEFAULT_TOLERANCE)
         result = detect_flat(topo_dxf.load_dxf(parent_path, upgrade=True, explode_inserts=True),
-                             features="all", tolerance=tol)
+                             features="all", max_gap=GOLDEN_MAX_GAP)
         if not result.is_valid or not result.clusters:
             print(f"  SKIP (non valido): {parent_path.name}")
             continue

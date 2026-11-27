@@ -385,7 +385,7 @@ ESTERNO-ESTERNO (come le dà un carpentiere) e converte da sola.
 | `.flange_faces() -> list[FlangeFace]` | per ogni flangia, la faccia esterna se coerente |
 | `.flange_quotes() -> list[FlangeQuote]` | la quota da disegnare per ogni flangia |
 | `.section() -> FlatGeometry` | il contorno pieno del pezzo piegato, un loop chiuso |
-| `.to_dxf(path, tolerance=0.05, quote_clearance=8.0)` | scrive la vista in sezione quotata su file (richiede topo) |
+| `.to_dxf(path, quote_clearance=8.0)` | scrive la vista in sezione quotata su file (richiede topo) |
 
 `.section()`/`._centerline_primitives()` sollevano `ValueError` se una
 flangia è troppo corta per il raggio/angolo delle pieghe adiacenti
@@ -420,9 +420,9 @@ Il contratto neutro fra `snapbend` e chiunque a valle — output di ogni
 
 | metodo | ritorna | richiede |
 |---|---|---|
-| `.to_topo_result(tolerance=0.05)` | `Result` di topo | topo installato |
-| `.to_dxf(path, tolerance=0.05, annotate=True, show_margin_reference=False)` | scrive un file DXF (con `annotate=True`, il blocco note include anche `.bends`, MAP.md D47) | topo installato |
-| `.to_json(path, material=None, quantity=1, tolerance=0.05, extra=None)` | scrive il JSON del pezzo dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `material` è il grado, N/D se non dato. `quantity` = pezzi interi, nel JSON × `meta["split"]` (D83) | topo installato |
+| `.to_topo_result()` | `Result` di topo | topo installato |
+| `.to_dxf(path, annotate=True, show_margin_reference=False)` | scrive un file DXF (con `annotate=True`, il blocco note include anche `.bends`, MAP.md D47) | topo installato |
+| `.to_json(path, material=None, quantity=1, extra=None)` | scrive il JSON del pezzo dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `material` è il grado, N/D se non dato. `quantity` = pezzi interi, nel JSON × `meta["split"]` (D83) | topo installato |
 
 **Raises**: `ImportError` da entrambi i metodi se topo non è
 installato (messaggio esplicito, `pip install -e <path a topo>`).
@@ -474,7 +474,7 @@ export_part(
     section: Section, width: float, path: str,
     calibration: object | None = None,
     include_section: bool = False, include_header: bool = False,
-    tolerance: float = 0.05, margin: float = 20.0,
+    margin: float = 20.0,
 )
 ```
 
@@ -631,7 +631,7 @@ Presuppone un pezzo piano visto dalla faccia (file di taglio, sviluppo): mai
 sull'output di `topo.heal(...).outlines()`.
 
 ```python
-snapbend.flat.detect_flat(doc, features=None, *, tolerance=None, max_gap=None,
+snapbend.flat.detect_flat(doc, features=None, *, max_gap=None,
                           label="", source_file="", max_drill_diameter=32.1,
                           bending_tolerance=1.0, engrave_tolerance=1.0,
                           min_inner_distance=None) -> Result
@@ -641,7 +641,7 @@ snapbend.flat.part_fields(*, material=None, thickness_mm=None, quantity=1, extra
 
 - **`detect_flat`** — l'unico ingresso (D78). Prende il `topo.Document`, fa
   `topo.heal(doc, is_structural=snapbend.flat.is_structural).faces()` e poi le
-  lane. `tolerance`, `max_gap`, `label`, `source_file` sono le opzioni di
+  lane. `max_gap`, `label`, `source_file` sono le opzioni di
   `topo.heal`. Se il documento non dà parti valide torna il `Result` con
   `is_valid=False` e le lane non girano. Nudo: solo i ruoli assegnati al load
   (`role_rules` di topo). `features` (`"holes"`, `"bending"`, `"engrave"`, `"all"`):
@@ -730,7 +730,7 @@ trim_bending_lines(result, lambda bl: None if bl.length < 100 else DashPattern(2
 import topo, topo_dxf
 from snapbend.flat import detect_flat, describe_features
 
-result = detect_flat(topo_dxf.load_dxf("pezzo.dxf", tolerance=0.5), features="all")
+result = detect_flat(topo_dxf.load_dxf("pezzo.dxf"), features="all")
 if result.is_valid:
     print(describe_features(result.clusters[0]))
     topo_dxf.to_dxf(result, allow_invalid=False).saveas("pezzo_letto.dxf")

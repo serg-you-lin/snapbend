@@ -364,7 +364,7 @@ class Section:
             ))
         return quotes
 
-    def to_dxf(self, path: str, tolerance: float = 0.05, quote_clearance: float = 8.0) -> None:
+    def to_dxf(self, path: str, quote_clearance: float = 8.0) -> None:
         """Vista in sezione del pezzo PIEGATO (non sviluppato), con le
         quote di riferimento marcate — quota esterna dove la flangia ha una
         faccia esterna coerente, a mezzeria con nota esplicita altrimenti
@@ -372,7 +372,7 @@ class Section:
         """
         from ..io.dxf import write_section_dxf
         return write_section_dxf(self, self.flange_quotes(), path,
-                                 tolerance=tolerance, quote_clearance=quote_clearance)
+                                 quote_clearance=quote_clearance)
 
     def section(self) -> FlatGeometry:
         """Solid section outline, as one closed loop (no centerline)."""

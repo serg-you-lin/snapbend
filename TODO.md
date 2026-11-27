@@ -26,75 +26,34 @@ Ognuna si smista, mai in automatico:
 - **significato di processo della lamiera** (sviluppo, piega, deduzione,
   sezione, foro da forare, svasatura) → nome pubblico con scheda in
   `docs/API.md`, test e un D##;
-- **fatto geometrico** (vero anche senza lamiera) → `## Richieste a topo`;
-- **lettura del foglio** (viste, quote, notazione) → è di snapdraw, e
-  snapbend non lo importa: il consumer traduce in termini di snapbend;
-- **scelta del chiamante** (quale pezzo, per chi, colori/layer del suo file
-  di taglio) → resta nel consumer.
+- **fatto geometrico** (vero anche senza lamiera) → `## Richieste a topo
 
-Chiedere non basta per entrare. Un "no, resta nel consumer" si scrive qui
-sotto col perché, così il consumer lo trova e non la richiede.
+Smistate (27 novembre), risposte di topo in D341 e D342:
 
-pippo, 4 richieste (`../pippo/TODO.md`, sezione
-`## Richieste a snapbend`); la 1 smistata, le altre con una prima
-lettura da confermare:
-1. *Feature sullo sviluppo* — **smistata e fatta (26 ottobre, MAP.md
-   D72): entra solo il riporto, il resto no.** Il riporto è
-   `flat.flanges[i].position(...)` e `flat.bends[i].position`. Il
-   prototipo (`../pippo/lab/flat_L.py`) fa quattro mestieri:
-   - **entra in snapbend**: dove cade sullo sviluppo un punto di un'ala,
-     dato come distanza da un riferimento del pezzo piegato (bordo libero
-     dell'ala, o faccia esterna dell'ala vicina = apice virtuale, quota
-     esterno-esterno) — è lì che si prende o no l'accorciamento. Oggi
-     snapbend lo sa ma non lo dice: pippo ricava lunghezza e linea di piega
-     da `flat.entities[0]["points"]` e `flat.entities[1]["start"]`
-     (dizionari sciolti). Serve: ogni piega con la sua posizione sullo
-     sviluppo, ogni ala col suo tratto piano, un riporto ala+distanza → u
-     che rifiuta un punto oltre la linea di piega. Input in numeri, non in
-     tipi di snapdraw (D71).
-   - **no, è di snapdraw/pippo**: quale vista mostra quale ala, da che lato
-     sta la faccia esterna, quale feature sta su quale ala.
-   - **no, è di topo** (già chiesto da pippo): moto rigido/specchio dei
-     segmenti, ritaglio dell'ala coperta, contorni che si annullano.
-   - **no, resta a pippo**: comporre il contorno dello sviluppo dalle viste
-     e scegliere cosa fare di un foro in zona di piega.
-2. *Lo sviluppo torna con i fori nell'overlay* — **smistata (26 ottobre,
-   MAP.md D73): c'è già, nessuna API nuova.** Fori e piega caricati coi
-   ruoli di snapbend (`snapbend.flat.roles`) e passati a
-   `heal_and_detect` tornano `Hole` col loro tipo (`source="labeled"`) e
-   `BendingLine`, sui layer di snapbend. Tradurre i ruoli di snapdraw in
-   quelli di snapbend tocca a pippo; il `promote` chiesto a topo per
-   questo non serve. Il testo del richiamo non entra in `Hole` (è
-   notazione del foglio).
-3. *`read_section` legge il certo e segnala il resto* — **smistata e
-   fatta (26 ottobre, MAP.md D74).** Il terzo tappo è il moncherino
-   rimasto dritto. `read_section` ora legge la lamiera da una faccia sola
-   quando corre intera fra due tappi (lunghezze comprese), e dà sempre
-   `bends` (angolo, raggio interno) per ogni coppia di archi. Quale tratto
-   è il moncherino resta di snapdraw.
-4. *Due pezzi piegati letti come non piegati* — **smistata (26 ottobre,
-   MAP.md D75), divisa.** Nella vista di testa c'è la L (t=4, 110 × 78) più
-   un secondo pezzo nell'angolo, fuso nello stesso contorno, che copre
-   faccia e arco interni. Separare i pezzi non è di snapbend (snapdraw o il
-   futuro lettore di assiemi, snapweld: pippo la gira lì). **Fatto** per la
-   parte di snapbend: spessore di tabella con le sue due testate; lettura
-   da una faccia anche con l'arco compagno nascosto del tutto.
+- [x] `concentric_groups` accetta anche `Edge` — fatto in topo. Da usare
+  prima di `heal()` se serve leggere le svasature sul documento grezzo.
+- [x] `topo_dxf.to_dxf` HATCH `color=7` — corretto in topo, HATCH BYLAYER.
+- [x] `concentric_pairs` — no: l'abbinamento svasatura resta ai consumer
+  (snapbend `_promote_geometric_holes`, snapdraw `features.py`).
+- [x] `merge_collinear_overlaps` non fonde i tratti con ruolo — voluto (topo
+  D50), niente da sistemare: snapbend fonde i tratti d'incisione doppi con
+  `merge_near_copies` prima di `heal()` (`_merge_engrave_copies`), topo
+  conferma che va bene.
 
-Aperti dallo smistamento, da fare quando c'è tempo:
-- **Svasatura etichettata su due cerchi** (D73): due cerchi concentrici
-  entrambi `COUNTERSINK` tornano due `Hole` senza `outer_diameter`; la
-  lane etichettata deve accoppiarli come fa quella geometrica
-  (`_promote_geometric_holes`).
-- **Foro vicino alla piega** (D72): `FlatFlange.position` rifiuta solo un
-  punto oltre la linea di piega; la zona dove il foro si deforma (raggio +
-  spessore dalla piega, regola di processo) non la giudica nessuno. Con un
-  accorciamento misurato il raggio non è noto: va deciso da dove prenderlo.
-- **Spigoli nascosti in sezione** (D74): in uno scatolato la lamiera
-  piegata che sta dietro si vede tratteggiata. `read_section` riceve solo
-  il contorno; leggere anche gli spigoli tratteggiati vuol dire decidere
-  chi glieli passa (snapdraw li etichetta, `find_sections` li dovrebbe
-  raccogliere).
+## Adeguamento a topo 0.41 — D87, 27 novembre
 
+Rotto da tre cambi di topo, sistemati in D87. Il vecchio `tolerance` dei golden
+(0.5) ora è `max_gap=0.5` (`GOLDEN_MAX_GAP`); il confronto di forma dei golden usa
+la distanza di Hausdorff (0.05 mm) e non più l'area della differenza simmetrica,
+che dipende da quanti punti ha il poligono (topo ora ne dà 634 dove il golden ne
+ha 202: area più vicina al cerchio vero). Nessun golden rigenerato. Suite verde (468): l'HATCH `color=7` l'ha risolto topo;
+il tratto d'incisione doppio (`polilinea_con_marcatura`, `test_cluster_summary`) lo
+fonde `_merge_engrave_copies` con `topo.experimental.merge_near_copies` prima di
+`heal()`, perché `heal()` non fonde gli archi con un ruolo (topo D210/D211) e
+`merge_collinear_overlaps` li lascia doppi per scelta di topo (D50).
+
+- [ ] `13_ARC_splitter_injected_fuzzy_new.py`: tolta la `tolerance`, resta
+  da riscrivere su `Overlay`/`Network` (già qui sopra).
 
 ## Adeguamento a topo 0.21 — comportamenti cambiati, cause misurate (MAP.md D76, 13 novembre)
 

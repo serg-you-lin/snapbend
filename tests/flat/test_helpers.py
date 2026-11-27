@@ -36,7 +36,6 @@ def load(name: str) -> Path:
 def run_pipeline(
     dxf_name,
     *,
-    tolerance=0.2,
     do_detect=False,
     do_write=False,
     reload_after_write=False,
@@ -68,17 +67,16 @@ def run_pipeline(
     doc = topo_dxf.load_dxf(
         path,
         explode_inserts=True,
-        tolerance=tolerance,
         role_rules=topo.name_rules(special_layers or {}),
     )
 
 
     if do_detect:
-        result = detect_flat(doc, features="all", tolerance=tolerance, label=Path(dxf_name).stem, source_file=dxf_name)
+        result = detect_flat(doc, features="all", label=Path(dxf_name).stem, source_file=dxf_name)
 
     doc_out = None
     if do_write:
-        doc_out = topo_dxf.to_dxf(result, doc, role_styles=ROLE_STYLES, layers=LAYERS)
+        doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
 
     output = {
         "doc": doc,
@@ -99,13 +97,12 @@ def run_pipeline(
 
         tmp.close()
 
-        (doc_out or topo_dxf.to_dxf(result, doc, role_styles=ROLE_STYLES, layers=LAYERS)).saveas(tmp.name)
+        (doc_out or topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)).saveas(tmp.name)
 
-        reloaded_doc = topo_dxf.load_dxf(tmp.name, explode_inserts=True, tolerance=tolerance)
+        reloaded_doc = topo_dxf.load_dxf(tmp.name, explode_inserts=True)
 
         reloaded_result = topo.heal(
             reloaded_doc,
-            tolerance=tolerance,
             label=f"{Path(dxf_name).stem}_reloaded",
             source_file=tmp.name,
         ).faces()

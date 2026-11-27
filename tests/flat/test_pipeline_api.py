@@ -21,7 +21,7 @@ def _square_doc(side: float = 100.0):
     pts = [(0, 0), (side, 0), (side, side), (0, side), (0, 0)]
     for a, b in zip(pts, pts[1:]):
         msp.add_line(a, b)
-    return topo_dxf.document_from_msp(msp, tolerance=0.5)
+    return topo_dxf.document_from_msp(msp)
 
 
 class TestPipelineApi(unittest.TestCase):
@@ -30,7 +30,7 @@ class TestPipelineApi(unittest.TestCase):
         r = detect_flat(_square_doc(), features="all", label="X")
         self.assertIsInstance(r, topo.Result)
         self.assertTrue(r.is_valid)
-        self.assertEqual(r.cluster_count, 1)
+        self.assertEqual(len(r.clusters), 1)
         self.assertEqual(r.clusters[0].label, "X")      # le opzioni di heal passano
 
     def test_documento_non_valido_torna_comunque_un_result(self):
@@ -39,7 +39,7 @@ class TestPipelineApi(unittest.TestCase):
         msp = d.modelspace()
         for a, b in [((0, 0), (100, 0)), ((100, 0), (100, 100)), ((100, 100), (0, 100))]:
             msp.add_line(a, b)
-        doc = topo_dxf.document_from_msp(msp, tolerance=0.5)
+        doc = topo_dxf.document_from_msp(msp)
         r = detect_flat(doc, features="all")
         self.assertIsInstance(r, topo.Result)
         self.assertFalse(r.is_valid)

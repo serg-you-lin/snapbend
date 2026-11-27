@@ -23,7 +23,7 @@ class TestBendAtCorner(unittest.TestCase):
 
     def assertPart(self, result, area, bends):
         self.assertTrue(result.is_valid)
-        self.assertEqual(result.cluster_count, 1)
+        self.assertEqual(len(result.clusters), 1)
         cluster = result.clusters[0]
         self.assertAlmostEqual(cluster.outer.area, area, places=6)
         self.assertEqual(len(cluster.features("bending_lines")), bends)

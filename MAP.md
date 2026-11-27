@@ -1968,3 +1968,16 @@ in their text: they are history.
 → **0.12.6** (D84: `overlap` in `Cone` and `Cylinder`).
 → **0.12.7** (D85: `top_trim` / `bottom_trim` in `Cone` and `Cylinder`).
 → **0.12.8** (D86: `seam_margin` / `seam_overlap`).
+
+### D87 — snapbend senza `tolerance`, sulla superficie di topo 0.41 (Federico, 27 Nov 2026)
+
+topo D269 ha tolto `tolerance` da `heal()` e dai loader: le soglie sono fisse
+in `topo.precision`. Rottura netta, nessun alias: `tolerance` esce da
+`detect_flat`, `FlatGeometry.to_topo_result/to_dxf/to_json`, `export_part`,
+`Section.to_dxf` e dalle funzioni di `io/dxf.py`. Stesso giro per D286
+(`ArcSeg` è `CircleSeg` non pieno: `sections.py`, `detect.py`, `holes.py`), D332
+(`cluster_count` → `len(result.clusters)`), D333 (`to_dxf(result)` senza
+documento), `topo.split(...).parts`, D335 (`track_length` e `chord_angle_deg`
+escono da `topo.geometry`: due righe private in `flat/detect.py`) e
+`bridged_runs` senza `angle_tolerance` (`_BEND_ANGLE_TOL` cade). Golden non
+toccati: suite verde. I tratti d'incisione scritti due volte si fondono in `detect_flat` (`merge_near_copies`). Versione **0.13.0**.

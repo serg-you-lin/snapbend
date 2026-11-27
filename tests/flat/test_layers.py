@@ -49,8 +49,8 @@ def _run_pipeline(dxf_path: Path) -> tuple:
     source_doc = topo_dxf.load_dxf(
         dxf_path, explode_inserts=True, role_rules=topo.name_rules(SPECIAL_LAYERS),
     )
-    result = detect_flat(source_doc, features="all", bending_tolerance=0.2, tolerance=1, label=dxf_path.stem, source_file=dxf_path.name)
-    doc_out = topo_dxf.to_dxf(result, source_doc, role_styles=ROLE_STYLES, layers=LAYERS)
+    result = detect_flat(source_doc, features="all", bending_tolerance=0.2, label=dxf_path.stem, source_file=dxf_path.name)
+    doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
 
     return source_doc, doc_out, result
 
@@ -159,8 +159,8 @@ class TestLayerSplit(unittest.TestCase):
         cls.msp = cls.doc.modelspace()
         cls.output_dir = tempfile.mkdtemp()
         # un Result per parte, poi ognuno nel suo DXF (topo D129)
-        drawings = [topo_dxf.to_dxf(part, cls.src_doc, role_styles=ROLE_STYLES, layers=LAYERS)
-                    for part in topo.split(cls.result)]
+        drawings = [topo_dxf.to_dxf(part, role_styles=ROLE_STYLES, layers=LAYERS)
+                    for part in topo.split(cls.result).parts]
         cls.generated = []
         for i, drawing in enumerate(drawings):
             path = str(Path(cls.output_dir) / f"child_{i:03d}.dxf")
@@ -226,11 +226,11 @@ class TestLineetteSpurie(unittest.TestCase):
             raise unittest.SkipTest(f"File non trovato: {cls.dxf_path}")
 
         src_doc = topo_dxf.load_dxf(cls.dxf_path, explode_inserts=True)
-        cls.result = detect_flat(src_doc, features="all", tolerance=1, label=cls.dxf_path.stem, source_file=cls.dxf_path.name)
-        cls.msp = topo_dxf.to_dxf(cls.result, src_doc, role_styles=ROLE_STYLES, layers=LAYERS).modelspace()
+        cls.result = detect_flat(src_doc, features="all", label=cls.dxf_path.stem, source_file=cls.dxf_path.name)
+        cls.msp = topo_dxf.to_dxf(cls.result, role_styles=ROLE_STYLES, layers=LAYERS).modelspace()
 
     def test_un_solo_part(self):
-        self.assertEqual(self.result.cluster_count, 1, "Atteso 1 cluster")
+        self.assertEqual(len(self.result.clusters), 1, "Atteso 1 cluster")
 
     def test_outer_su_layer_corretto(self):
         cluster = self.result.clusters[0]
@@ -294,8 +294,8 @@ class TestGambaTavoloSplit(unittest.TestCase):
         cls.result = topo.heal(
             src_doc, label=cls.dxf_path.stem, source_file=cls.dxf_path.name,
         ).faces()
-        for part in topo.split(cls.result):
-            topo_dxf.to_dxf(part, src_doc).saveas(
+        for part in topo.split(cls.result).parts:
+            topo_dxf.to_dxf(part).saveas(
                 Path(cls.output_dir) / f"{part.clusters[0].label}.dxf")
         cls.generated = [str(p) for p in Path(cls.output_dir).glob("*.dxf")]
 

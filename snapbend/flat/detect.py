@@ -8,6 +8,7 @@ risultato di `topo.heal()`. Arrivato da topo (topo MAP.md D88).
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 from typing import Optional
@@ -79,6 +80,16 @@ def _normalize_features(features) -> frozenset:
 def _proxy_pts(proxy) -> list:
     """Vertici di un proxy aperto (OpenCurve), derivati dai suoi segmenti nativi."""
     return topo.geometry.track_points(getattr(proxy, "segments", []) or [])
+
+
+def _chord_angle_deg(start, end) -> float:
+    """Angolo della corda start→end in gradi, modulo 180 (una retta non ha verso)."""
+    return math.degrees(math.atan2(end[1] - start[1], end[0] - start[0])) % 180.0
+
+
+def _track_length(pts: list) -> float:
+    """Lunghezza di una spezzata: somma delle corde."""
+    return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
 
 _ROLE_TO_HOLE_TYPE = {
     COUNTERSINK:   HOLE_TYPE_COUNTERSINK,
@@ -168,7 +179,6 @@ def detect_flat(
     doc:               topo.Document,
     features=None,
     *,
-    tolerance:         Optional[float] = None,
     max_gap:           Optional[float] = None,
     label:             str = "",
     source_file:       str = "",
@@ -184,7 +194,7 @@ def detect_flat(
     ingresso: il predicato strutturale di processo (un foro è un contorno di
     pezzo) lo passa lei, nessuno può dimenticarlo (MAP.md D78).
 
-    `tolerance`, `max_gap`, `label`, `source_file` sono le opzioni di
+    `max_gap`, `label`, `source_file` sono le opzioni di
     `topo.heal` (stessi default). Se il documento non dà parti valide il
     `Result` torna comunque, con `is_valid=False`, e le lane non girano.
 
@@ -208,7 +218,7 @@ def detect_flat(
     controllo. Diverso dal "tocca" (distanza <= 1e-6), che è sempre invalido
     e sempre letto (un anello che tocca l'outer torna in `loose`).
     """
-    result = topo.heal(doc, tolerance=tolerance, max_gap=max_gap, label=label,
+    result = topo.heal(_merge_engrave_copies(doc), max_gap=max_gap, label=label,
                        source_file=source_file, is_structural=is_structural).faces()
     if not (result.is_valid and result.clusters):
         return result
@@ -217,6 +227,22 @@ def detect_flat(
         max_drill_diameter=max_drill_diameter, bending_tolerance=bending_tolerance,
         engrave_tolerance=engrave_tolerance, min_inner_distance=min_inner_distance,
     )
+
+
+def _merge_engrave_copies(doc: topo.Document) -> topo.Document:
+    """
+    Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno
+    (`topo.experimental.merge_near_copies`). `heal()` tiene fuori dalla rete
+    gli archi con un ruolo e non li fonde (topo D210, D211): senza questo un
+    tratto doppio nel file verrebbe inciso e misurato due volte. Gli altri
+    archi passano invariati e `doc` non si tocca.
+    """
+    engrave = [e for e in doc.edges if e.role == ENGRAVE]
+    if len(engrave) < 2:
+        return doc
+    rest = [e for e in doc.edges if e.role != ENGRAVE]
+    merged = topo.experimental.merge_near_copies(engrave, distance=topo.precision.SAME_POINT)
+    return dataclasses.replace(doc, edges=rest + merged)
 
 
 def _detect_in_result(
@@ -434,9 +460,8 @@ def _detect_labeled(result: topo.Result) -> None:
 # taglia il pezzo (snapbend MAP.md D52).
 _BEND_REACH = 1.0
 
-# Due tratti stanno sulla stessa retta se la direzione differisce meno di
-# questo (radianti) e la distanza fra le rette meno di _BEND_LINE_OFFSET (mm).
-_BEND_ANGLE_TOL = 1e-3
+# Due tratti stanno sulla stessa retta se la distanza fra le rette è meno di
+# _BEND_LINE_OFFSET (mm); l'angolo lo decide topo.
 _BEND_LINE_OFFSET = 0.1
 
 
@@ -446,7 +471,7 @@ def _bending_line(cluster, start, end, length, source="geometric"):
         start=tuple(start[:2]),
         end=tuple(end[:2]),
         length=length,
-        angle_deg=topo.geometry.chord_angle_deg(start, end),
+        angle_deg=_chord_angle_deg(start, end),
         cluster_label=cluster.label,
         source=source,
         confidence=0.9,
@@ -469,7 +494,7 @@ def _detect_bending(result: topo.Result, bending_tolerance: float = 1.0) -> None
         pts = _proxy_pts(proxy)
         if len(pts) != 2:   # una retta ha due punti (topo D176)
             continue
-        length = topo.geometry.track_length(pts)
+        length = _track_length(pts)
         if length < bending_tolerance:
             continue
 
@@ -486,7 +511,7 @@ def _detect_bending(result: topo.Result, bending_tolerance: float = 1.0) -> None
             continue
         voids = [i for i in cluster.inners if i.depth % 2]
         runs = topo.geometry.bridged_runs([p[:2] for p in pieces], voids,
-                            tolerance=_BEND_LINE_OFFSET, angle_tolerance=_BEND_ANGLE_TOL)
+                            tolerance=_BEND_LINE_OFFSET)
         for run in runs:
             if not topo.geometry.splits_contour(cluster.outer, run.start, run.end, reach=_BEND_REACH):
                 continue
@@ -495,7 +520,7 @@ def _detect_bending(result: topo.Result, bending_tolerance: float = 1.0) -> None
                 # `promote` toglie la linea da `loose`: to_dxf non la scrive
                 # due volte (una come piega, una come curva sciolta)
                 result.promote(proxy, cluster, "bending_lines", item=_bending_line(
-                    cluster, pts[0], pts[-1], topo.geometry.track_length(pts)))
+                    cluster, pts[0], pts[-1], _track_length(pts)))
 
 
 # ---------------------------------------------------------------------------
@@ -521,7 +546,7 @@ def _detect_holes(result: topo.Result, max_drill_diameter: float = HOLE_DIAMETER
         _promote_geometric_holes(cluster, arcs, max_drill_diameter)
 
 
-def _result_arcs(result: topo.Result) -> list[topo.primitives.ArcSeg]:
+def _result_arcs(result: topo.Result) -> list[topo.primitives.CircleSeg]:
     """
     Ogni arco del risultato: ogni curva è contorno di un cluster o sta in
     `loose` (topo D137), quindi gli archi sono tutti lì. Le creste dei
@@ -531,7 +556,7 @@ def _result_arcs(result: topo.Result) -> list[topo.primitives.ArcSeg]:
     curves += [i for c in result.clusters for i in c.inners]
     curves += result.loose
     return [s for cv in curves for s in cv.segments
-            if isinstance(s, topo.primitives.ArcSeg)]
+            if isinstance(s, topo.primitives.CircleSeg) and not s.full]
 
 
 def _circle(contour) -> tuple[Optional[float], Optional[tuple]]:
@@ -557,7 +582,7 @@ def _circular_inners(cluster: topo.Cluster) -> list:
 
 
 def _promote_geometric_holes(cluster: topo.Cluster,
-                             arcs: list[topo.primitives.ArcSeg],
+                             arcs: list[topo.primitives.CircleSeg],
                              max_drill_diameter: float) -> None:
     circ = _circular_inners(cluster)
     if not circ:
@@ -685,7 +710,7 @@ def _engraving_from_open(proxy, cluster_label: str = "",
         role=ENGRAVE,
         segments=list(getattr(proxy, "segments", []) or []),
         styles=list(getattr(proxy, "styles", []) or []),
-        length=round(topo.geometry.track_length(pts), 4),
+        length=round(_track_length(pts), 4),
         pts=pts,
         cluster_label=cluster_label,
         source=source,
@@ -833,7 +858,7 @@ def _perimeter(curve) -> float:
 def _extract_data(proxy: topo.model.OpenCurve, work_type: str) -> dict:
     work_type = work_type.lower()
     pts = _proxy_pts(proxy)
-    length = topo.geometry.track_length(pts)
+    length = _track_length(pts)
 
     if len(pts) >= 2:
         rep = (
@@ -850,7 +875,7 @@ def _extract_data(proxy: topo.model.OpenCurve, work_type: str) -> dict:
             "start":                start,
             "end":                  end,
             "length":               round(length, 4),
-            "angle_deg":            round(topo.geometry.chord_angle_deg(start, end), 4),
+            "angle_deg":            round(_chord_angle_deg(start, end), 4),
             "representative_point": rep,
         }
 

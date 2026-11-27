@@ -17,7 +17,7 @@ from snapbend.flat.thresholds import THREADED_ARC_MAX_RADIUS_RATIO
 def is_threaded_hole(
     center:           Tuple[float, float],
     radius:           float,
-    all_arcs:         list[topo.primitives.ArcSeg],
+    all_arcs:         list[topo.primitives.CircleSeg],
     tolerance_center: float = 1.0,
     angle_tolerance:  float = 35.0,
     max_radius_ratio: float = THREADED_ARC_MAX_RADIUS_RATIO,

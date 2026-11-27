@@ -167,21 +167,20 @@ class FlatGeometry:
     # l'unico modulo a importare topo (lazy). Questo file resta pulito.
     # ------------------------------------------------------------------
 
-    def to_topo_result(self, tolerance: float = 0.05):
+    def to_topo_result(self):
         """
         Traduce questo sviluppo in un Result passando da
         topo.load_geometry() + snapbend.flat.detect_flat() — stesso contratto
         di qualsiasi altra sorgente topo (DXF, PDF, ...).
         """
         from ..io.dxf import to_topo_result
-        return to_topo_result(self, tolerance=tolerance)
+        return to_topo_result(self)
 
     def to_json(
         self,
         path: str,
         material: Optional[str] = None,
         quantity: int = 1,
-        tolerance: float = 0.05,
         extra=None,
     ):
         """
@@ -191,13 +190,11 @@ class FlatGeometry:
         moltiplicata per `meta["split"]` (D83). Vedi `snapbend.io.dxf.to_json`.
         """
         from ..io.dxf import to_json
-        return to_json(self, path, material=material, quantity=quantity,
-                       tolerance=tolerance, extra=extra)
+        return to_json(self, path, material=material, quantity=quantity, extra=extra)
 
     def to_dxf(
         self,
         path: str,
-        tolerance: float = 0.05,
         annotate: bool = True,
         show_margin_reference: bool = False,
     ):
@@ -217,6 +214,6 @@ class FlatGeometry:
         """
         from ..io.dxf import to_dxf
         return to_dxf(
-            self, path, tolerance=tolerance, annotate=annotate,
+            self, path, annotate=annotate,
             show_margin_reference=show_margin_reference,
         )

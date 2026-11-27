@@ -48,7 +48,7 @@ class TestDetectBase(unittest.TestCase):
     # detect NON deve rompere heal
     # ---------------------------------------------------------------
     def test_001_structure_intact(self):
-        self.assertEqual(self.result.cluster_count, 1)
+        self.assertEqual(len(self.result.clusters), 1)
         self.assertEqual(len(self.result.clusters[0].features("holes")), 1)
 
     # ---------------------------------------------------------------

@@ -70,7 +70,6 @@ def export_part(
     calibration: Optional[object] = None,
     include_section: bool = False,
     include_header: bool = False,
-    tolerance: float = 0.05,
     margin: float = 20.0,
 ):
     """
@@ -93,5 +92,5 @@ def export_part(
     return write_part_dxf(
         flat, path,
         section_flat=section_flat, quotes=quotes, thickness=section.thickness,
-        include_header=include_header, tolerance=tolerance, margin=margin,
+        include_header=include_header, margin=margin,
     )

@@ -89,10 +89,10 @@ def _entity(seg) -> Optional[dict]:
     (angoli in gradi; topo li tiene in radianti)."""
     if isinstance(seg, topo.primitives.LineSeg):
         return {"type": "line", "start": seg.start, "end": seg.end}
-    if isinstance(seg, topo.primitives.ArcSeg):
+    if isinstance(seg, topo.primitives.CircleSeg):
+        if seg.full:
+            return {"type": "circle", "center": seg.center, "radius": seg.radius}
         return {"type": "arc", "center": seg.center, "radius": seg.radius,
                 "start_angle": math.degrees(seg.start_angle),
                 "end_angle": math.degrees(seg.end_angle), "ccw": seg.ccw}
-    if isinstance(seg, topo.primitives.CircleSeg):
-        return {"type": "circle", "center": seg.center, "radius": seg.radius}
     return None
