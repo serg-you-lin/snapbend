@@ -3,6 +3,20 @@
 Unico posto per il lavoro aperto. Le decisioni e il perché stanno in
 `MAP.md`; qui non si ripetono, si rimanda con "vedi `MAP.md` D...".
 
+## Isole e linguette (MAP.md D88, 30 novembre)
+
+- [ ] **Linguette (microgiunti).** Non esistono. Vanno dopo `detect_flat`, come passo
+  d'uscita: interrompono il taglio, e un contorno aperto prima di `heal` non si chiude
+  più. Da decidere: su quali pezzi (isole, pezzi annidati, sfridi), quante, larghezza.
+- [ ] **Isola: pezzo o sfrido?** D88 la separa e basta. Dire "sfrido" (es. sotto
+  un'area minima) è un numero di processo, di Federico.
+- [ ] **Testi dentro un'isola.** `_split_islands` sposta il `cluster_ref` delle curve
+  sciolte, non quello di `result.texts`: oggi snapbend non chiama `anchor_texts`,
+  da rivedere se lo farà.
+- [ ] **`tests/flat/test_layers.py`: 6 errori già prima di D88**
+  (`'Split' object has no attribute 'parts'`, righe 163 e 297): il test usa ancora
+  `topo.split(...).parts`, in topo 1.0 è `.pieces`.
+
 ## JSON dei pezzi generati (MAP.md D82, D83)
 
 - [ ] **Il grado del materiale come campo del generatore.** Oggi `to_json(material="S275JR")`

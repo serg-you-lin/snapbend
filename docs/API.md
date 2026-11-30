@@ -662,6 +662,13 @@ snapbend.flat.part_fields(*, material=None, thickness_mm=None, quantity=1, extra
     avere bordo in comune con l'esterno). Esce da `cluster.inners`, i suoi lati
     tornano in `loose` e la lane pieghe li legge (le quattro pieghe attorno alla
     base di una vaschetta, D76). Sempre, a ogni chiamata.
+  - **un'isola è un pezzo** (D88): un inner senza ruolo a profondità pari
+    (materiale dentro un foro) diventa l'outer di un cluster nuovo, in fondo a
+    `result.clusters`, con i suoi discendenti come inner (profondità ricontata)
+    e le curve sciolte che stanno tutte dentro di lui (`cluster_ref`). Resta
+    dov'è il fondo di una svasatura: cerchio concentrico al foro padre con
+    Ø < `max_drill_diameter`. Un'entità etichettata va al cluster più interno
+    che la contiene. Sempre, prima delle lane.
   - **`min_inner_distance`** (mm, default `None` = nessun limite; **lo decide il
     chiamante**, snapbend non ne propone uno): un inner senza ruolo a meno di
     così dall'outer (misura `topo.geometry.gap`) prende il ruolo

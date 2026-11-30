@@ -1981,3 +1981,28 @@ documento), `topo.split(...).parts`, D335 (`track_length` e `chord_angle_deg`
 escono da `topo.geometry`: due righe private in `flat/detect.py`) e
 `bridged_runs` senza `angle_tolerance` (`_BEND_ANGLE_TOL` cade). Golden non
 toccati: suite verde. I tratti d'incisione scritti due volte si fondono in `detect_flat` (`merge_near_copies`). Versione **0.13.0**.
+
+
+### D88 — an island inside a hole is a part of its own (Federico, 30 Nov 2026)
+topo's `faces()` keeps a contour at depth 2 (material inside a hole) in the
+cluster of the part around it, role `inner`: depth is a fact, "separate part"
+is a reading, the consumer's (topo D118, D140). On a cut sheet the reading is
+fixed: once the hole is cut, what is inside it falls — a nested part or
+scrap, never a detail of the plate. Measured before the change: the Ø6 hole
+of a square inside a window (depth 3) was counted as a hole of the plate.
+
+`detect_flat` now splits every even-depth inner with no decided role into a
+cluster of its own (`_split_islands`), right after `_release_touching_rings`
+and before every lane, so holes, bends and engravings of the island are the
+island's: its descendants become its inners with depth counted from it, the
+loose curves lying entirely inside it get its `cluster_ref`. A labeled entity
+goes to the innermost cluster that contains it (`_assign_to_part`).
+
+The exception is the countersink, drawn as two concentric circles whose small
+one is at depth 2. Same geometry as a disc in a round hole; the size decides:
+a circle concentric to its circular parent with Ø < `max_drill_diameter` is a
+countersink bottom and stays for the hole lane. Default chosen by Claude on
+Federico's go-ahead, from a measure: in all 72 test drawings the even-depth
+inners are 10, all countersinks, small circle 5.5–16 mm, ratio 1.85–3.0; no
+real island. No new number, no golden moves. Tabs (micro-joints) come after
+detection, as an output step: see `TODO.md`.

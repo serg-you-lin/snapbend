@@ -134,6 +134,74 @@ def _release_touching_rings(result: topo.Result) -> None:
             ]
 
 
+def _is_countersink_bottom(inner, max_drill_diameter: float) -> bool:
+    """
+    L'inner è il cerchio piccolo di una svasatura: un cerchio concentrico al
+    suo padre circolare (entro `_CONCENTRIC_TOLERANCE`) e forabile
+    (Ø < `max_drill_diameter`). Un disco più grande nel suo foro tondo è un
+    pezzo, non una svasatura: la geometria è la stessa, decide la misura.
+    """
+    dia, _ = _circle(inner)
+    if dia is None or dia >= max_drill_diameter or inner.parent is None:
+        return False
+    if _circle(inner.parent)[0] is None:
+        return False
+    groups = topo.geometry.concentric_groups([inner, inner.parent], tolerance=_CONCENTRIC_TOLERANCE)
+    return any(len(g.items) == 2 for g in groups)
+
+
+def _split_islands(result: topo.Result, max_drill_diameter: float) -> None:
+    """
+    Un inner a profondità pari dentro un foro è materiale staccato: tagliato
+    il foro, cade. Diventa l'outer di un cluster nuovo, in fondo a
+    `result.clusters`, con i suoi discendenti come inner (profondità
+    ricontata da lui). topo dà la profondità; "è un pezzo" lo dice snapbend.
+    Il fondo di una svasatura resta dov'è (`_is_countersink_bottom`): lo
+    legge la lane dei fori. Le curve sciolte tutte dentro l'isola passano al
+    suo cluster (`cluster_ref`), come farebbe topo per un outer.
+    """
+    accepted = (topo.model.ContourRole.UNKNOWN, topo.model.ContourRole.INNER)
+    for index in range(len(result.clusters)):
+        cluster = result.clusters[index]
+        islands = [i for i in cluster.inners
+                   if i.depth >= 2 and i.depth % 2 == 0 and i.role in accepted
+                   and not _is_countersink_bottom(i, max_drill_diameter)]
+        if not islands:
+            continue
+        island_ids = {id(i) for i in islands}
+
+        def owner(contour):
+            # l'isola più vicina che contiene il contorno (lui stesso compreso)
+            node = contour
+            while node is not None and id(node) not in island_ids:
+                node = node.parent
+            return node
+
+        owned = {id(i): [] for i in islands}
+        kept = []
+        for inner in cluster.inners:
+            root = owner(inner)
+            if root is None:
+                kept.append(inner)
+            elif root is not inner:
+                owned[id(root)].append(inner)
+        # le profondità si ricontano dopo aver deciso tutti i proprietari
+        for island in islands:
+            for inner in owned[id(island)]:
+                inner.depth -= island.depth
+        cluster.inners = kept
+
+        # dalla più profonda: una curva dentro due isole annidate va alla più interna
+        for island in sorted(islands, key=lambda i: -i.depth):
+            island.role, island.depth, island.parent = topo.model.ContourRole.OUTER, 0, None
+            result.clusters.append(topo.model.Cluster(island, inners=owned[id(island)]))
+            new_index = len(result.clusters) - 1
+            shape = topo.to_shapely(island).buffer(_LABEL_COVER_EPS)
+            for curve in result.loose:
+                if curve.cluster_ref == index and shape.covers(topo.to_shapely(curve)):
+                    curve.cluster_ref = new_index
+
+
 def _mark_invalid_inners(result: topo.Result, min_distance: float) -> None:
     """
     Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura:
@@ -258,6 +326,7 @@ def _detect_in_result(
     feats = _normalize_features(features)
 
     _release_touching_rings(result)
+    _split_islands(result, max_drill_diameter)
     _detect_labeled(result)
     if min_inner_distance is not None:
         _mark_invalid_inners(result, min_inner_distance)
@@ -797,10 +866,10 @@ def _assign_to_part(ce: ClassifiedEntity, result: topo.Result) -> bool:
     """
     work_type = ce.work_type.lower()
 
-    for cluster in result.clusters:
-        if not _belongs_to_cluster(ce, cluster):
-            continue
-
+    # il più interno che la contiene: un'isola sta dentro l'outer della
+    # piastra da cui è stata staccata (`_split_islands`)
+    owners = [c for c in result.clusters if _belongs_to_cluster(ce, c)]
+    for cluster in sorted(owners, key=lambda c: topo.to_shapely(c.outer).area)[:1]:
         if work_type == "bending":
             _ensure_overlay(cluster).add(
                 "bending_lines", _bending_line_from_data(ce.data, cluster.label)
