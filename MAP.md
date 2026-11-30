@@ -2004,5 +2004,5 @@ a circle concentric to its circular parent with Ø < `max_drill_diameter` is a
 countersink bottom and stays for the hole lane. Default chosen by Claude on
 Federico's go-ahead, from a measure: in all 72 test drawings the even-depth
 inners are 10, all countersinks, small circle 5.5–16 mm, ratio 1.85–3.0; no
-real island. No new number, no golden moves. Tabs (micro-joints) come after
+real island. No new number, no golden moves. Version **0.14.0**. Tabs (micro-joints) come after
 detection, as an output step: see `TODO.md`.
