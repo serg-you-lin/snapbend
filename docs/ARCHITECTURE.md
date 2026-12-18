@@ -165,6 +165,8 @@ esterno ipotetico:
   `describe_features()`, i ruoli e i tipi (`Hole`, `BendingLine`,
   `Engraving`): la lettura di un file di taglio sopra `topo.heal()`.
   `trim_bending_lines()` tratteggia le pieghe (D63).
+  `clip_bending_lines()` le accorcia all'outer dopo che il chiamante gli ha
+  tolto materiale (D90).
   Una piega è una linea che attraversa il pezzo (D52), anche se un vuoto la
   interrompe (D53). Non entra in `snapbend.__all__`: richiede topo.
 - `FlatGeometry` — entities/meta grezzi, per chi vuole la propria

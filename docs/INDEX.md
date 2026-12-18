@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`31` modules · `123` module-level functions · `25` classes · `5335` lines of code.
+`31` modules · `124` module-level functions · `25` classes · `5392` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -47,12 +47,13 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_circle` | func | `snapbend/flat/detect.py:664` | (diametro, centro) se il contorno è un cerchio per `topo.geometry.contour_shape`, |
 | `_circular_inners` | func | `snapbend/flat/detect.py:674` | (contour, diameter, center) per ogni inner geometricamente circolare. |
 | `ClassifiedEntity` | class | `snapbend/flat/model/classified.py:14` | Risultato della classificazione di una entità da detect_flat(). |
+| `clip_bending_lines` | func | `snapbend/flat/trim.py:41` | Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del |
 | `_compose` | func | `snapbend/rules/read_section.py:459` | Tratti dritti della mezzeria + archi -> segmenti apice-apice e angoli |
 | `Cone` | class | `snapbend/core/cone.py:143` |  |
 | `_contours` | func | `snapbend/drawing/sections.py:59` | (contorno, cluster_ref) per ogni outer, inner e curva chiusa in loose. |
 | `_count_bends` | func | `snapbend/flat/detect.py:354` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
 | `Cylinder` | class | `snapbend/core/cylinder.py:80` |  |
-| `DashPattern` | class | `snapbend/flat/trim.py:21` | Misure del tratteggio di una piega: `head` sul primo capo, `tail` |
+| `DashPattern` | class | `snapbend/flat/trim.py:25` | Misure del tratteggio di una piega: `head` sul primo capo, `tail` |
 | `deduction_din6935` | func | `snapbend/rules/deduction.py:81` | Accorciamento di piega con K stimato DIN 6935 (scorciatoia di |
 | `DeductionInfo` | class | `snapbend/rules/deduction.py:197` | Accorciamento di piega + da dove viene il numero. |
 | `default_radius` | func | `snapbend/rules/deduction.py:102` | Raggio interno quando non c'è né un raggio esplicito né una cava nota: |
@@ -155,7 +156,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `to_json` | func | `snapbend/io/dxf.py:89` | Scrive su file il JSON del pezzo, dallo stesso Result in memoria che |
 | `to_topo_result` | func | `snapbend/io/dxf.py:26` | Traduce `flat` in un Result passando da topo.load_geometry() + |
 | `_track_length` | func | `snapbend/flat/detect.py:90` | Lunghezza di una spezzata: somma delle corde. |
-| `trim_bending_lines` | func | `snapbend/flat/trim.py:34` | Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure |
+| `trim_bending_lines` | func | `snapbend/flat/trim.py:91` | Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure |
 | `_turn_deg` | func | `snapbend/model/section.py:67` | Signed rotation relative to going straight (>0 = to the left). |
 | `_unit` | func | `snapbend/model/section.py:72` |  |
 | `_value` | func | `snapbend/flat/part_fields.py:38` |  |
@@ -377,12 +378,13 @@ _snapbend/flat/thresholds.py_
 
 No module-level function or class.
 
-#### `snapbend/flat/trim.py` — 52 lines
+#### `snapbend/flat/trim.py` — 109 lines
 
 _snapbend/flat/trim.py_
 
-- **class** `DashPattern` — L21 — Misure del tratteggio di una piega: `head` sul primo capo, `tail`
-- `trim_bending_lines(result: topo.Result, pattern: Union[DashPattern, DashRule]) -> topo.Result` — L34 — Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure
+- **class** `DashPattern` — L25 — Misure del tratteggio di una piega: `head` sul primo capo, `tail`
+- `clip_bending_lines(result: topo.Result) -> topo.Result` — L41 — Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del
+- `trim_bending_lines(result: topo.Result, pattern: Union[DashPattern, DashRule]) -> topo.Result` — L91 — Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure
 
 ### `snapbend/` (root)
 

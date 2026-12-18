@@ -733,6 +733,31 @@ trim_bending_lines(result, DashPattern(head=20, tail=20, middle=20, n_middle=2))
 trim_bending_lines(result, lambda bl: None if bl.length < 100 else DashPattern(25, 25))
 ```
 
+### `clip_bending_lines`
+
+```python
+snapbend.flat.clip_bending_lines(result) -> Result
+```
+
+Accorcia le pieghe al bordo dopo che il chiamante ha tolto materiale
+dall'outer di un cluster (una scantonatura a disco, un canale) e ha messo il
+contorno nuovo in `cluster.outer` (D90). Ogni `BendingLine` diventa la sua
+parte dentro l'outer attuale (`topo.geometry.cut_by(..., keep="inside")`):
+più corta, divisa in un `BendingLine` per pezzo se il vuoto la attraversa, o
+tolta se è tutta fuori. Una piega che corre lungo il bordo resta com'è.
+
+**Muta** `result`: sostituisce `bending_lines` di ogni cluster; una piega
+cambiata ha `start`, `end`, `length` nuovi e `dashes` vuoto (si rifà con
+`trim_bending_lines`). Un `Diagnostic` in `result.warnings` per ogni piega
+cambiata: `bend-shortened` (con i mm persi) o `bend-removed`.
+
+```python
+cluster.outer = topo.Contour.from_segments(
+    topo.geometry.contour_minus(cluster.outer.segments, topo.geometry.circle(1.5, center=c))[0],
+    role=cluster.outer.role, depth=cluster.outer.depth, parent=cluster.outer.parent)
+clip_bending_lines(result)
+```
+
 ```python
 import topo, topo_dxf
 from snapbend.flat import detect_flat, describe_features

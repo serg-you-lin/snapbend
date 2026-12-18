@@ -2023,3 +2023,29 @@ as one bend in `describe_features` (D80). A piece that is not straight (an arc
 on the bend layer) is no bend: it stays in `loose` with a `bend-not-straight`
 warning instead of crashing. Tests in `tests/flat/test_bend_at_corner.py`; no
 golden moves. Version **0.14.1**.
+
+### D90 — `clip_bending_lines(result)`: bends follow the outer after material is removed (18 Dec 2026)
+Request from a consumer that cuts disc reliefs and channels out of the outer
+after `detect_flat`: the bends running over the removed part must stop at the
+new edge, with a warning each. It wrote the shortening twice, once per kind of
+cut. A bend cannot cross a void that reaches the outside: that is sheet-metal
+meaning, so it is snapbend's; the cut of a segment by a closed region is
+topo's (`topo.geometry.cut_by`).
+
+The function takes no region: it reads the outer the caller has already put
+in `cluster.outer` and keeps, of each `BendingLine`, what lies inside it. One
+mechanism for a disc, a channel or any later edit of the outer, and nothing
+to pass around. A bend that comes out shorter keeps its fields with new
+`start`/`end`/`length`; one that a cut crosses becomes one `BendingLine` per
+piece (the strokes drawn, as in D53); one wholly outside is removed. Each
+change is a `Diagnostic` (`bend-shortened` with the millimetres lost,
+`bend-removed`). The dashes of a changed bend are cleared, since they were
+measured on the old axis (D63): `trim_bending_lines` redoes them. A bend
+running along the border (neither inside nor outside for `cut_by`) is left as
+it is.
+
+Checked against the consumer's own two shortenings on its 119-bend drawing
+and on four built fixtures: the same bends, the same millimetres (channel:
+9.07, 3.51, 0.17 mm). Not decided here: a bend split by a notch counts as two
+bends in `describe_features`, because D80 treats only holes, `Invalid` and
+odd-depth inners as voids, not the outside (see `TODO.md`). Version **0.15.0**.

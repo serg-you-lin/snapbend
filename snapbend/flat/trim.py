@@ -5,10 +5,14 @@ Tratteggio delle linee di piega: la piega si disegna a tratti invece che
 intera — un tratto attaccato a ogni capo, tratti centrali, vuoti uguali. La
 geometria del tratteggio è di topo (`topo.geometry.dash_line`, topo MAP.md
 D115); qui c'è il significato: quali linee, con che misure (MAP.md D63).
+E l'accorciamento delle pieghe al bordo, quando il chiamante toglie
+materiale dall'outer (MAP.md D90).
 """
 
 from __future__ import annotations
 
+import dataclasses
+import math
 from dataclasses import dataclass
 from typing import Callable, Optional, Union
 
@@ -29,6 +33,59 @@ class DashPattern:
 
 # Regola del chiamante: dalla piega alle sue misure; None = la piega resta intera.
 DashRule = Callable[[BendingLine], Optional[DashPattern]]
+
+
+_MIN_PIECE = 1e-6   # mm — un pezzo più corto è rumore del taglio, non una piega
+
+
+def clip_bending_lines(result: topo.Result) -> topo.Result:
+    """
+    Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del
+    suo cluster: dopo che il chiamante ha tolto materiale dall'outer (una
+    scantonatura a disco, un canale), una piega non attraversa il vuoto
+    nuovo (MAP.md D90). Il taglio è di topo (`topo.geometry.cut_by`). Una
+    piega che esce più corta diventa la parte rimasta, una che il vuoto
+    divide diventa un `BendingLine` per pezzo, una tutta fuori sparisce;
+    ognuna con un avviso in `result.warnings` (`bend-shortened`, con i mm
+    persi, o `bend-removed`). I tratteggi (`dashes`) di una piega cambiata si
+    azzerano: si rifanno con `trim_bending_lines`.
+
+    Muta `result` in-place (`bending_lines` dei cluster) e lo ritorna.
+    """
+    for cluster in result.clusters:
+        lines = cluster.features("bending_lines")
+        if not lines:
+            continue
+        kept = []
+        for bl in lines:
+            axis = topo.primitives.LineSeg(start=bl.start, end=bl.end)
+            try:
+                pieces = topo.geometry.cut_by(axis, cluster.outer.segments, keep="inside")
+            except ValueError:
+                kept.append(bl)   # corre lungo il bordo: né dentro né fuori, resta com'è
+                continue
+            pieces = [p for p in pieces if math.dist(p.start, p.end) > _MIN_PIECE]
+            if len(pieces) == 1 and pieces[0].start == bl.start and pieces[0].end == bl.end:
+                kept.append(bl)
+                continue
+            lost = bl.length - sum(math.dist(p.start, p.end) for p in pieces)
+            if pieces:
+                result.warnings.append(topo.Diagnostic(
+                    "bend-shortened",
+                    f"bend of {cluster.label or 'part'} shortened by {lost:.2f} mm to the outer",
+                    points=[bl.start, bl.end],
+                ))
+            else:
+                result.warnings.append(topo.Diagnostic(
+                    "bend-removed",
+                    f"bend of {cluster.label or 'part'} wholly outside the outer, removed",
+                    points=[bl.start, bl.end],
+                ))
+            kept += [dataclasses.replace(bl, start=tuple(p.start), end=tuple(p.end),
+                                         length=math.dist(p.start, p.end), dashes=[])
+                     for p in pieces]
+        cluster.overlay.attach("bending_lines", kept)
+    return result
 
 
 def trim_bending_lines(result: topo.Result,

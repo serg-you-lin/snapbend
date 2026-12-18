@@ -9,12 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S3 — Bends trimmed to the new edge when a region is removed from the
-  outer** (request from cliente_2). Bends crossing a removed disc/channel are
-  shortened to the new boundary, one warning each (length lost, or gone).
-  Today cliente_2 writes it twice (`relief.py`, `channel.py`). New public name:
-  `docs/API.md` card, test, D##. Test case: P2 with the 1 mm channel, the bend
-  starting at (76.07, -749.37) loses 5.07 mm.
 - [ ] **S4 — Fix too-narrow gaps, not only detect them** (request from
   smoother, its `TODO.md` "Richieste a snapbend"). Given a minimum `N` (process
   choice, no default) bring every minimum of `topo.geometry.gaps` to >= `N`:
@@ -35,6 +29,14 @@ when done, together with the item in its section.
   `add_hole`/`add_inner` API.
 - [ ] **S7 — Rewrite `13_ARC_splitter_injected_fuzzy_new.py`** on
   `Overlay`/`Network` (untracked, client data: it stays untracked).
+
+## Pieghe (MAP.md D90)
+
+- [ ] **Una piega divisa da un intaglio: una piega o due?** `clip_bending_lines`
+  dà un `BendingLine` per pezzo; `describe_features` li conta come due, perché
+  per D80 sono vuoti solo fori, `Invalid` e inner di profondità dispari, non
+  l'esterno del pezzo. Se fra i due pezzi c'è il fuori (niente materiale), per
+  la stessa regola di D80 sarebbe una piega sola. Decisione di Federico.
 
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
