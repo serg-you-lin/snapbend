@@ -13,6 +13,7 @@ import unittest
 import topo
 import topo_dxf
 from snapbend.flat import ROLE_STYLES, LAYERS
+from snapbend.flat.roles import BEND
 from snapbend.flat import (LAYER_BENDING, DashPattern, clip_bending_lines, describe_features,
                            detect_flat, trim_bending_lines)
 
@@ -114,6 +115,17 @@ class TestClipBendingLines(unittest.TestCase):
         clip_bending_lines(result)
         lengths = sorted(round(b.length, 6) for b in result.clusters[0].features("bending_lines"))
         self.assertEqual(lengths, [40, 140, 300])
+        # fra i due pezzi c'è il fuori, non carne: un colpo solo (MAP.md D91)
+        self.assertEqual(describe_features(result.clusters[0])["bending_lines"], 2)
+
+    def test_tratti_collineari_con_carne_in_mezzo_restano_due_pieghe(self):
+        # due tratti etichettati sulla stessa retta, lamiera fra loro: due colpi
+        doc = topo.load_segments(topo.geometry.polygon([(0, 0), (300, 0), (300, 200), (0, 200)]))
+        doc.edges += topo.load_segments(
+            [topo.primitives.LineSeg(start=(150, 0), end=(150, 80)),
+             topo.primitives.LineSeg(start=(150, 120), end=(150, 200))], role=BEND).edges
+        result = detect_flat(doc)
+        self.assertEqual(describe_features(result.clusters[0])["bending_lines"], 2)
 
     def test_piega_tutta_nel_vuoto_sparisce(self):
         result = _plate()

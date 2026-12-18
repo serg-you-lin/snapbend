@@ -2049,3 +2049,14 @@ and on four built fixtures: the same bends, the same millimetres (channel:
 9.07, 3.51, 0.17 mm). Not decided here: a bend split by a notch counts as two
 bends in `describe_features`, because D80 treats only holes, `Invalid` and
 odd-depth inners as voids, not the outside (see `TODO.md`). Version **0.15.0**.
+
+### D91 — collinear bend strokes with the outside between them are one bend (Federico, 18 Dec 2026)
+Closes the question left open in D90. A bend that a notch or a relief splits
+in two is made in one stroke of the press: what decides is whether there is
+sheet between the two strokes (Federico: "only if there is material in
+between it cannot be bent at once, and they become two"). D80 already said
+"no material between → one bend", but listed as voids only holes, `Invalid`
+and odd-depth inners. Now a gap whose midpoint is outside the outer is no
+material too (`_in_void`): the notch of D90, the space between two flanges of
+a U. Material between still makes two bends (D80). No golden moves. Version
+**0.15.1**.

@@ -341,10 +341,13 @@ def _detect_in_result(
 
 def _in_void(cluster: topo.Cluster, point) -> bool:
     """
-    Il punto sta in un vuoto del pezzo: un foro o un invalido (tolti dagli
-    `inners` dalle lane), o un inner il cui più interno che lo contiene ha
-    profondità dispari.
+    Il punto non sta sul materiale del pezzo: fuori dall'outer (un intaglio,
+    una scantonatura, il vano fra due ali, MAP.md D91), in un foro o un
+    invalido (tolti dagli `inners` dalle lane), o in un inner il cui più
+    interno che lo contiene ha profondità dispari.
     """
+    if not cluster.outer.contains(point):
+        return True
     if any(v.contains(point) for name in ("holes", "invalid") for v in cluster.features(name)):
         return True
     depths = [i.depth for i in cluster.inners if i.contains(point)]
@@ -355,7 +358,8 @@ def _count_bends(cluster: topo.Cluster, bending_lines: list) -> int:
     """
     Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega
     se fra loro non c'è materiale: si toccano, o li separa un vuoto (un foro,
-    MAP.md D53). Se fra i due c'è materiale restano due pieghe (MAP.md D80).
+    MAP.md D53) o il fuori del pezzo (MAP.md D91): la pressa li fa in un colpo.
+    Se fra i due c'è materiale restano due pieghe (MAP.md D80).
     """
     bends = 0
     for group in topo.geometry.group_collinear_lines(bending_lines, tolerance=_BENDING_GROUP_TOLERANCE):

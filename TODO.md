@@ -30,14 +30,6 @@ when done, together with the item in its section.
 - [ ] **S7 — Rewrite `13_ARC_splitter_injected_fuzzy_new.py`** on
   `Overlay`/`Network` (untracked, client data: it stays untracked).
 
-## Pieghe (MAP.md D90)
-
-- [ ] **Una piega divisa da un intaglio: una piega o due?** `clip_bending_lines`
-  dà un `BendingLine` per pezzo; `describe_features` li conta come due, perché
-  per D80 sono vuoti solo fori, `Invalid` e inner di profondità dispari, non
-  l'esterno del pezzo. Se fra i due pezzi c'è il fuori (niente materiale), per
-  la stessa regola di D80 sarebbe una piega sola. Decisione di Federico.
-
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
 - [ ] **Linguette (microgiunti).** Non esistono. Vanno dopo `detect_flat`, come passo
