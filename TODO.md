@@ -9,12 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S2 — `detect_flat` crash on a closed ring of bend lines** (request from
-  cliente_2, its `TODO.md` "Richieste a snapbend"). `KeyError: 'start'` in
-  `_bending_line_from_data` (`flat/detect.py`): `heal` joins the bend lines into
-  a bending `ClosedCurve` and `_detect_labeled` treats it as a closed entity.
-  Test case: cliente_2 `fixtures/tray_cross.dxf` (four bends around the base);
-  rebuild it as a snapbend fixture through topo's API. Reproduce first.
 - [ ] **S3 — Bends trimmed to the new edge when a region is removed from the
   outer** (request from cliente_2). Bends crossing a removed disc/channel are
   shortened to the new boundary, one warning each (length lost, or gone).

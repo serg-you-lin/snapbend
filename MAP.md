@@ -2006,3 +2006,20 @@ Federico's go-ahead, from a measure: in all 72 test drawings the even-depth
 inners are 10, all countersinks, small circle 5.5–16 mm, ratio 1.85–3.0; no
 real island. No new number, no golden moves. Version **0.14.0**. Tabs (micro-joints) come after
 detection, as an output step: see `TODO.md`.
+
+### D89 — a labeled bend curve with more than one piece is one bend per straight piece (18 Dec 2026)
+Request from a consumer: `detect_flat` crashed with `KeyError: 'start'` on four
+labeled bend lines closing a ring around the base of a tray. `heal` joins
+edges that meet end to end: the ring comes back as one `ClosedCurve` of role
+`bending`, which the labeled lane sent down the closed-entity path, where no
+`start`/`end` exist. A labeled bend drawn as a polyline (more than two
+points) hit the same missing key on the open path.
+
+A bend is a straight line, so before the labeled lane every `bending` curve
+with more than one piece is cut into one `OpenCurve` per segment
+(`_bend_strokes`) — the same rule as the sides of a released ring (D76). No
+collinear merge here: consecutive strokes on one line that touch already count
+as one bend in `describe_features` (D80). A piece that is not straight (an arc
+on the bend layer) is no bend: it stays in `loose` with a `bend-not-straight`
+warning instead of crashing. Tests in `tests/flat/test_bend_at_corner.py`; no
+golden moves. Version **0.14.1**.

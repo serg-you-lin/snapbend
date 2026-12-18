@@ -421,9 +421,40 @@ def describe_features(cluster: topo.Cluster) -> dict:
 # Step 1 — labeled shapes
 # ---------------------------------------------------------------------------
 
+def _bend_strokes(proxy, result: topo.Result) -> list:
+    """
+    Una curva di ruolo piega con più segmenti, una `OpenCurve` per segmento:
+    una piega è una retta. `heal` unisce le linee di piega che si toccano agli
+    estremi (le quattro pieghe attorno alla base di una vaschetta diventano
+    una `ClosedCurve`), una polilinea ne porta più d'uno. Come i lati di un
+    anello in `_release_touching_rings` (D76); i tratti sulla stessa retta che
+    si toccano restano una piega in `describe_features` (D80). Un segmento non
+    dritto non è una piega: resta in `loose`, con un avviso. Le altre curve
+    tornano com'erano.
+    """
+    if proxy.role != BEND:
+        return [proxy]
+    segments = list(proxy.segments)
+    if isinstance(proxy, topo.model.OpenCurve) and len(segments) == 1 \
+            and isinstance(segments[0], topo.primitives.LineSeg):
+        return [proxy]
+    strokes = []
+    for seg in segments:
+        if not isinstance(seg, topo.primitives.LineSeg):
+            result.warnings.append(topo.Diagnostic(
+                "bend-not-straight",
+                f"bend piece {type(seg).__name__} is not straight, left in result.loose",
+                points=topo.geometry.track_points([seg])[:1],
+            ))
+        strokes.append(topo.model.OpenCurve(BEND, [seg], styles=list(proxy.styles[:1]),
+                                            cluster_ref=proxy.cluster_ref))
+    return strokes
+
+
 def _detect_labeled(result: topo.Result) -> None:
     classified_ids = set()
 
+    result.loose = [s for p in result.loose for s in _bend_strokes(p, result)]
     for proxy in result.loose:
         if proxy.role == topo.model.ContourRole.UNKNOWN:
             continue
@@ -461,6 +492,8 @@ def _detect_labeled(result: topo.Result) -> None:
 
         work_type = topo.model.role_str(proxy.role)
         data = _extract_data(proxy, work_type)
+        if proxy.role == BEND and "start" not in data:
+            continue   # non dritta: avvisata da `_bend_strokes`, resta in loose
         rep  = data.pop("representative_point", None)
         ce   = ClassifiedEntity(
             work_type=work_type,
