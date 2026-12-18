@@ -6,13 +6,9 @@ Unico posto per il lavoro aperto. Le decisioni e il perché stanno in
 ## Session plan (2026-12-18)
 
 Open work split into independent sessions, in the suggested order. Each one
-starts from this list; details live in the section it points to. Tick it here
+starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [x] **S1 — Green suite.** `tests/flat/test_layers.py`: 6 errors from
-  `topo.split(...).parts`, which is `.pieces` in topo 1.0 (section "Isole e
-  linguette"). Also commit the pending `.gitignore` line (`utensili.md`).
-  Done when: full suite green.
 - [ ] **S2 — `detect_flat` crash on a closed ring of bend lines** (request from
   cliente_2, its `TODO.md` "Richieste a snapbend"). `KeyError: 'start'` in
   `_bending_line_from_data` (`flat/detect.py`): `heal` joins the bend lines into
@@ -56,9 +52,6 @@ when done, together with the item in its section.
 - [ ] **Testi dentro un'isola.** `_split_islands` sposta il `cluster_ref` delle curve
   sciolte, non quello di `result.texts`: oggi snapbend non chiama `anchor_texts`,
   da rivedere se lo farà.
-- [ ] **`tests/flat/test_layers.py`: 6 errori già prima di D88**
-  (`'Split' object has no attribute 'parts'`, righe 163 e 297): il test usa ancora
-  `topo.split(...).parts`, in topo 1.0 è `.pieces`.
 
 ## JSON dei pezzi generati (MAP.md D82, D83)
 
