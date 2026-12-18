@@ -9,15 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S4 — Fix too-narrow gaps, not only detect them** (request from
-  smoother, its `TODO.md` "Richieste a snapbend"). Given a minimum `N` (process
-  choice, no default) bring every minimum of `topo.geometry.gaps` to >= `N`:
-  outer–inner, inner–inner, both sides of one slot. Outer stays put; each curve
-  keeps its knots and control-point count. Prototype: smoother
-  `clearance/prim_fix.py` (moves both curves — choosing who moves is
-  snapbend's part). **Decisions from Federico first:** who moves between two
-  inners; what to do with tips (sides converge to 0 without a minimum).
-  Test cases: smoother's `data/` DXF at 1 mm, `clearance/make_test_panels.py`.
 - [ ] **S5 — Islands: tabs and piece-vs-scrap** (section "Isole e linguette").
   Tabs (micro-joints) as an output step after `detect_flat`; island as scrap
   below a threshold. **Numbers from Federico first:** which parts, how many
@@ -53,6 +44,26 @@ when done, together with the item in its section.
   `extra` entra solo nel cluster.
 - [ ] Fori e interni infilati dal chiamante: oggi si fa mutando `flat.entities` a mano
   (funziona: `role` `hole` / `inner`). API vera (`add_hole`, `add_inner`) da decidere.
+
+## Narrow gaps between cuts (MAP.md D92)
+
+- [ ] **Tips.** `widen_gaps` widens the minima of `topo.geometry.gaps`; a
+  tip (two sides converging to 0, no minimum) is not a minimum and is
+  neither widened nor reported. Every corner has sides converging to 0, so
+  reporting needs a rule saying which corner is a tip, and smoother's tips
+  are splines with a 0.002 mm radius, not corners. Federico, 18 Dec: decided
+  with a real case, not now.
+
+## Richieste a topo
+
+- [ ] **`gaps` is slow on a spline with a triple control point.** The
+  hourglass of smoother's test panel (24 control points, a sharp tip made
+  of one point written three times): `topo.geometry.gaps(curve, within=2)`
+  takes 9.7 s; the same curve with the tip as one point takes 0.11 s. Same
+  result (one minimum, 0.5 mm). Who uses it: `snapbend.flat.widen_gaps`,
+  which measures each moved curve with itself every round. Test case: the
+  `_hourglass` of `tests/flat/test_clearance.py` with the triple point put
+  back (see its docstring).
 
 ## Richieste dai consumer (MAP.md D71)
 

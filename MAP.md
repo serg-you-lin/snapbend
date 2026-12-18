@@ -2060,3 +2060,37 @@ and odd-depth inners. Now a gap whose midpoint is outside the outer is no
 material too (`_in_void`): the notch of D90, the space between two flanges of
 a U. Material between still makes two bends (D80). No golden moves. Version
 **0.15.1**.
+
+### D92 — `widen_gaps(result, min_gap)`: narrow gaps between cuts are widened, not only found (Federico, 18 Dec 2026)
+Request from smoother (its `TODO.md`, "Richieste a snapbend"): the material
+between two cuts must hold and a slot must be wide enough to cut, so every
+local minimum of `topo.geometry.gaps` under `min_gap` is brought to
+`min_gap`. Who moves is sheet-metal meaning, so it is snapbend's; the minima
+are topo's (topo D357). `min_gap` is the caller's, no default (as D77).
+
+Federico's choices: the outer never moves; between two inners each moves
+half, and so do the two sides of one slot; a boundary that is not a spline
+(a round hole, a slot of lines and arcs, a `Hole` of the overlay) is
+translated whole and keeps its shape. A boundary made only of clamped
+non-rational B-splines is deformed as in smoother's prototype
+(`clearance/prim_fix.py`): for each minimum the p+1 control points of its
+span move by δ_i = N_i·v / ΣN², the smallest move carrying the point by v;
+knots and control-point count stay. The joint control points of a ring
+move together, so it stays closed. N_i is read from topo's `point_at`
+(linear in the control points), not from a private copy of the basis.
+Each round re-measures only the pairs with a moved boundary.
+
+What cannot be widened is reported, not forced: a crossing, the outer with
+itself, a rigid boundary with itself, a boundary squeezed from two sides
+(`gap-too-narrow`). Each moved boundary gets `gap-widened` with its largest
+move. Tips (sides converging to 0 with no minimum) are left out: every
+corner has converging sides, so a rule saying which is a tip is needed
+first (Federico: with a real case, `TODO.md`).
+
+Checked on built panels (`tests/flat/test_clearance.py`, smoother's panel
+shapes): a 0.5 mm neck inside one spline opens to 2.007 mm in 3 rounds, two
+slots 0.5 mm apart move about 0.75 mm each, a hole 0.5 mm from the outer is
+translated to 2.001 mm. Not yet measured: smoother's `data/` panel at 1 mm.
+Timing goes to a topo session: `gaps` takes 9.7 s on a spline with a triple
+control point, 0.11 s without (`TODO.md`, "Richieste a topo"). Version
+**0.16.0**.

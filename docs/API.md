@@ -758,6 +758,35 @@ cluster.outer = topo.Contour.from_segments(
 clip_bending_lines(result)
 ```
 
+### `widen_gaps`
+
+```python
+snapbend.flat.widen_gaps(result, min_gap: float) -> Result
+```
+
+Brings every local minimum of the distance between the cuts of a part
+(`topo.geometry.gaps`) to at least `min_gap` mm (D92): outer–inner,
+inner–inner, the two sides of one slot. `min_gap` is a process choice, no
+default. The outer never moves; between two inners each moves half. A
+boundary made only of clamped non-rational B-splines is deformed locally
+(the control points of the span under each minimum, the smallest move): same
+knots, same control-point count. Any other boundary — a round hole, a slot
+of lines and arcs, a `Hole` or `Invalid` of the overlay — is translated whole
+and keeps its shape. Rounds re-measure only what moved, until nothing is left.
+Tips (sides converging to 0 with no minimum) are not looked at.
+
+**Mutates** `result`: `cluster.inners` and the void items of
+`cluster.overlay` that moved (a `Hole` gets its `center` moved too). One
+`gap-widened` `Diagnostic` per moved boundary (its largest move), one
+`gap-too-narrow` per minimum left: a crossing, the outer with itself, a
+rigid boundary with itself, a boundary squeezed from two sides.
+**Raises** `ValueError` if `min_gap` is not a finite number > 0.
+
+```python
+result = detect_flat(doc, "holes")
+widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
+```
+
 ```python
 import topo, topo_dxf
 from snapbend.flat import detect_flat, describe_features

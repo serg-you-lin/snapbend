@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`31` modules · `124` module-level functions · `25` classes · `5396` lines of code.
+`32` modules · `136` module-level functions · `26` classes · `5677` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -20,8 +20,10 @@ Every module-level name in the package, alphabetically. **Search here before wri
 
 | name | kind | location | what |
 |---|---|---|---|
+| `_apart` | func | `snapbend/flat/clearance.py:92` | Distance between two boxes (0 when they overlap). |
 | `_arc_point` | func | `snapbend/rules/read_section.py:131` |  |
 | `_assign_to_part` | func | `snapbend/flat/detect.py:898` | Scrive `ce` nel cluster che la contiene; False se nessuno la contiene: |
+| `_basis` | func | `snapbend/flat/clearance.py:53` | (index, N_i(t)) for the p+1 control points that move the point at `t`. |
 | `_belongs_to_cluster` | func | `snapbend/flat/detect.py:883` | Un'entità aperta (marking/bending) appartiene al cluster se la sua |
 | `Bend` | class | `snapbend/core/bend.py:104` | Una singola piega fra due flange consecutive. |
 | `bend_allowance_din6935` | func | `snapbend/rules/deduction.py:76` | Lunghezza dell'asse neutro dentro la piega, con K stimato DIN 6935. |
@@ -34,6 +36,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `BendResult` | class | `snapbend/core/bend.py:169` | Esito del calcolo di UNA piega dentro `BentProfile.develop()` (o di |
 | `_bends` | func | `snapbend/rules/read_section.py:485` | Ogni coppia di archi concentrici a distanza `thickness` è una piega |
 | `BentProfile` | class | `snapbend/core/bend.py:257` | Profilo piegato: N flange (quote a MEZZERIA) unite da N-1 pieghe. |
+| `_Body` | class | `snapbend/flat/clearance.py:31` | One closed boundary of a cluster and how it may move. |
 | `Calibration` | class | `snapbend/rules/deduction.py:237` | Una calibrazione = i dati di calcolo di un'officina. |
 | `_canonical` | func | `snapbend/rules/read_section.py:582` | A section reads the same from either end. Pick a deterministic |
 | `_cap` | func | `snapbend/model/section.py:416` |  |
@@ -66,6 +69,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_detect_labeled` | func | `snapbend/flat/detect.py:458` |  |
 | `develop_from_external_flanges` | func | `snapbend/human_layer.py:35` | Come `BentProfile.develop()`, ma `external_flanges` sono quote |
 | `_direction` | func | `snapbend/rules/read_section.py:344` |  |
+| `_displacement` | func | `snapbend/flat/clearance.py:169` | The largest move of the boundary: the translation of a rigid one, the |
 | `_dist` | func | `snapbend/rules/read_section.py:123` |  |
 | `DrawnSection` | class | `snapbend/drawing/sections.py:31` | Una sezione di lamiera trovata nella tavola. |
 | `_Edge` | class | `snapbend/rules/read_section.py:146` |  |
@@ -89,6 +93,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_face_pair_distances` | func | `snapbend/rules/read_section.py:308` | (distance, overlap) for lines that genuinely face each other |
 | `_faceted_sector_outline` | func | `snapbend/core/cone.py:105` | Perimetro del settore sfaccettato fra i vertici dati: N corde esterne, un |
 | `find_sections` | func | `snapbend/drawing/sections.py:44` | Tutti i contorni chiusi di `result` che `read_section()` dice lamiera |
+| `_fixable` | func | `snapbend/flat/clearance.py:111` | A gap is widened only if something can move it: a crossing has no |
 | `FlangeFace` | class | `snapbend/model/section.py:78` | Per una flangia: la faccia ESTERNA (convessa) se è coerente da un |
 | `FlangeQuote` | class | `snapbend/model/section.py:92` | La quota da disegnare per una flangia nella vista in sezione |
 | `FlatFlange` | class | `snapbend/core/bend.py:202` | Una flangia di `BentProfile` sullo sviluppo (MAP.md D72). |
@@ -105,12 +110,16 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_is_countersink_bottom` | func | `snapbend/flat/detect.py:137` | L'inner è il cerchio piccolo di una svasatura: un cerchio concentrico al |
 | `is_structural` | func | `snapbend/flat/roles.py:71` | Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/ |
 | `is_threaded_hole` | func | `snapbend/flat/holes.py:17` | True se attorno al cerchio c'è un arco a ~270° (entro ``angle_tolerance`` |
+| `_joints` | func | `snapbend/flat/clearance.py:69` | Control points that are the same point of the ring: the last of a |
 | `k_din6935` | func | `snapbend/rules/deduction.py:65` | Stima DIN 6935 del fattore K (in [0, 0.5]), dal SOLO rapporto |
 | `_labeled_hole_from_contour` | func | `snapbend/flat/detect.py:767` | `Contour` con ruolo foro da role_rules → `Hole(source="labeled")`. |
+| `_longest` | func | `snapbend/flat/clearance.py:99` |  |
 | `_mark_invalid_inners` | func | `snapbend/flat/detect.py:205` | Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura: |
+| `_measure` | func | `snapbend/flat/clearance.py:104` |  |
 | `_merge_engrave_copies` | func | `snapbend/flat/detect.py:300` | Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno |
 | `_meta_lines` | func | `snapbend/io/dxf.py:322` |  |
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
+| `_mode` | func | `snapbend/flat/clearance.py:39` | `spline` when every primitive is a clamped non-rational B-spline (it is |
 | `_mode` | func | `snapbend/rules/read_section.py:374` | Il valore più frequente (entro 1e-3); con `weights`, quello di peso totale maggiore. |
 | `_normalize_features` | func | `snapbend/flat/detect.py:63` | Normalizza l'argomento `features` di detect_flat() in un set di stringhe. |
 | `officina_file` | func | `snapbend/rules/officina.py:36` | Un file dentro la cartella officina, se c'è una cartella officina e il file esiste. |
@@ -138,6 +147,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `resolve_outer_diameter` | func | `snapbend/model/geometry.py:47` | Diametro ESTERNO a partire da quello dato, esterno o interno (MAP.md D81). |
 | `resolve_seam_gap` | func | `snapbend/model/geometry.py:68` | Gioco della cucitura longitudinale CON SEGNO (MAP.md D84): positivo = |
 | `_result_arcs` | func | `snapbend/flat/detect.py:655` | Ogni arco del risultato: ogni curva è contorno di un cluster o sta in |
+| `_round` | func | `snapbend/flat/clearance.py:121` | One correction for every fixable gap; returns the bodies that moved. |
 | `Section` | class | `snapbend/model/section.py:110` |  |
 | `SectionBend` | class | `snapbend/rules/read_section.py:88` | Una piega letta da sola, senza camminare il profilo (MAP.md D74): una |
 | `SectionReading` | class | `snapbend/rules/read_section.py:103` |  |
@@ -145,6 +155,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `set_officina` | func | `snapbend/rules/officina.py:21` | Sceglie la cartella officina per questo programma; None la toglie. |
 | `SheetThicknessTable` | class | `snapbend/rules/read_section.py:64` |  |
 | `_side` | func | `snapbend/rules/read_section.py:564` | +1 se `p` sta a sinistra della retta percorsa da start a end, -1 a destra. |
+| `_spline_box` | func | `snapbend/flat/clearance.py:84` | The box of the control points: it holds the curve (convex hull), which |
 | `_split_into_sides` | func | `snapbend/rules/read_section.py:592` |  |
 | `_split_islands` | func | `snapbend/flat/detect.py:153` | Un inner a profondità pari dentro un foro è materiale staccato: tagliato |
 | `swap_xy` | func | `snapbend/model/geometry.py:101` | Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il |
@@ -161,6 +172,8 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_unit` | func | `snapbend/model/section.py:72` |  |
 | `_value` | func | `snapbend/flat/part_fields.py:38` |  |
 | `_weights` | func | `snapbend/rules/read_section.py:380` | valore -> peso totale (o conteggio), i valori entro 1e-3 contano come uno. |
+| `_widen_cluster` | func | `snapbend/flat/clearance.py:178` |  |
+| `widen_gaps` | func | `snapbend/flat/clearance.py:250` | Every local minimum of the distance between the cuts of a part brought to |
 | `_write_entity` | func | `snapbend/flat/detect.py:926` | I dati dell'entità nell'overlay, sotto `<tipo>_entities`. La piega no: è |
 | `_write_flange_quotes` | func | `snapbend/io/dxf.py:285` |  |
 | `_write_meta_block` | func | `snapbend/io/dxf.py:371` |  |
@@ -172,7 +185,11 @@ Every module-level name in the package, alphabetically. **Search here before wri
 
 ## Duplicate names
 
-No module-level name is defined in more than one module.
+Same name defined at module level in different modules. Not automatically a bug — but each one is either two implementations of one job (merge them) or two different jobs sharing a name (rename one).
+
+| name | defined in |
+|---|---|
+| `_mode` | `snapbend/flat/clearance.py:39` · `snapbend/rules/read_section.py:374` |
 
 ## Dependency rule
 
@@ -255,11 +272,29 @@ _snapbend/drawing/sections.py_
 
 ### `snapbend/flat/`
 
-#### `snapbend/flat/__init__.py` — 35 lines
+#### `snapbend/flat/__init__.py` — 36 lines
 
 _snapbend/flat/__init__.py_
 
 No module-level function or class.
+
+#### `snapbend/flat/clearance.py` — 280 lines
+
+_snapbend/flat/clearance.py_
+
+- **class** `_Body` — L31 — One closed boundary of a cluster and how it may move.
+- `_mode(segments: list, movable: bool) -> str` — L39 — `spline` when every primitive is a clamped non-rational B-spline (it is
+- `_basis(seg: topo.primitives.BSplineSeg, t: float) -> List[Tuple[int, float]]` — L53 — (index, N_i(t)) for the p+1 control points that move the point at `t`.
+- `_joints(segments: list) -> Dict[Tuple[int, int], Tuple[int, int]]` — L69 — Control points that are the same point of the ring: the last of a
+- `_spline_box(segments: list) -> Tuple[float, float, float, float]` — L84 — The box of the control points: it holds the curve (convex hull), which
+- `_apart(a: tuple, b: tuple) -> float` — L92 — Distance between two boxes (0 when they overlap).
+- `_longest(requests: dict, key, v: Vector) -> None` — L99
+- `_measure(bodies: List[_Body], i: int, j: int, min_gap: float) -> list` — L104
+- `_fixable(bodies: List[_Body], i: int, j: int, g) -> bool` — L111 — A gap is widened only if something can move it: a crossing has no
+- `_round(bodies: List[_Body], found: Dict[Tuple[int, int], list], min_gap: float) -> Set[int]` — L121 — One correction for every fixable gap; returns the bodies that moved.
+- `_displacement(body: _Body) -> float` — L169 — The largest move of the boundary: the translation of a rigid one, the
+- `_widen_cluster(result: topo.Result, cluster, min_gap: float) -> None` — L178
+- `widen_gaps(result: topo.Result, min_gap: float) -> topo.Result` — L250 — Every local minimum of the distance between the cuts of a part brought to
 
 #### `snapbend/flat/detect.py` — 1024 lines
 
@@ -543,7 +578,7 @@ Which `snapbend` modules each module imports — "what works with what". Modules
 | `snapbend/core/cylinder.py` | `snapbend.core.bend` · `snapbend.model.geometry` |
 | `snapbend/drawing/__init__.py` | `snapbend.drawing.sections` |
 | `snapbend/drawing/sections.py` | `snapbend.rules.read_section` |
-| `snapbend/flat/__init__.py` | `snapbend.flat.detect` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.flat.thresholds` · `snapbend.flat.trim` |
+| `snapbend/flat/__init__.py` | `snapbend.flat.clearance` · `snapbend.flat.detect` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.flat.thresholds` · `snapbend.flat.trim` |
 | `snapbend/flat/detect.py` | `snapbend.flat.holes` · `snapbend.flat.model` · `snapbend.flat.roles` · `snapbend.flat.thresholds` |
 | `snapbend/flat/holes.py` | `snapbend.flat.thresholds` |
 | `snapbend/flat/model/__init__.py` | `snapbend.flat.model.bending_line` · `snapbend.flat.model.classified` · `snapbend.flat.model.engraving` · `snapbend.flat.model.hole` · `snapbend.flat.model.invalid` · `snapbend.flat.model.render` |
