@@ -160,7 +160,7 @@ class TestLayerSplit(unittest.TestCase):
         cls.output_dir = tempfile.mkdtemp()
         # un Result per parte, poi ognuno nel suo DXF (topo D129)
         drawings = [topo_dxf.to_dxf(part, role_styles=ROLE_STYLES, layers=LAYERS)
-                    for part in topo.split(cls.result).parts]
+                    for part in topo.split(cls.result).pieces]
         cls.generated = []
         for i, drawing in enumerate(drawings):
             path = str(Path(cls.output_dir) / f"child_{i:03d}.dxf")
@@ -294,9 +294,9 @@ class TestGambaTavoloSplit(unittest.TestCase):
         cls.result = topo.heal(
             src_doc, label=cls.dxf_path.stem, source_file=cls.dxf_path.name,
         ).faces()
-        for part in topo.split(cls.result).parts:
-            topo_dxf.to_dxf(part).saveas(
-                Path(cls.output_dir) / f"{part.clusters[0].label}.dxf")
+        # i pezzi portano tutti la label del file: il nome viene dall'indice
+        for i, part in enumerate(topo.split(cls.result).pieces):
+            topo_dxf.to_dxf(part).saveas(Path(cls.output_dir) / f"child_{i:03d}.dxf")
         cls.generated = [str(p) for p in Path(cls.output_dir).glob("*.dxf")]
 
     def test_quattro_figli_generati(self):
