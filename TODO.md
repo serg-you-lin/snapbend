@@ -61,7 +61,7 @@ extension, not separate APIs ("dico io, non lo so"): to decide in S8.
   no K, while faceted `Cone`/`Cylinder` honour `facet_k_factor` with
   `rule="esplicito"` (`resolve_facet_bend`). Make `BentProfile` honour
   `Bend.k_factor` the same way, one ladder: measured > explicit K > K per
-  material > DIN 6935. Facets already done (D97, `resolve_facet_bend`).
+  material > DIN 6935, as `resolve_facet_bend` does for the facets.
 - [ ] **`inside_sum` on faceted `Cone`/`Cylinder` crashes** (`TypeError`: K is
   `None`), before D97 too. "Inside dimensions, radius 0" has no clear meaning
   for a facet chord: ask Federico what it should do (an error that says so,
