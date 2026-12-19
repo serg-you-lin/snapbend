@@ -98,6 +98,22 @@ def check_end_trims(top_trim: float, bottom_trim: float, height: float) -> None:
         raise ValueError("top_trim + bottom_trim devono restare minori di height.")
 
 
+def order_meta(grade: Optional[str], quantity: int) -> Dict[str, Any]:
+    """
+    I dati d'ordine di un generatore per `.meta` (MAP.md D96): il grado del
+    materiale ("S275JR", non la chiave di calibrazione `material`) e i pezzi
+    interi. Entrano solo se dati, così l'intestazione del DXF non cambia.
+    """
+    if quantity < 1:
+        raise ValueError("quantity deve essere almeno 1.")
+    meta: Dict[str, Any] = {}
+    if grade is not None:
+        meta["grade"] = grade
+    if quantity != 1:
+        meta["quantity"] = quantity
+    return meta
+
+
 def swap_xy(entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il
@@ -179,18 +195,19 @@ class FlatGeometry:
     def to_json(
         self,
         path: str,
-        material: Optional[str] = None,
-        quantity: int = 1,
+        grade: Optional[str] = None,
+        quantity: Optional[int] = None,
         extra=None,
     ):
         """
         Scrive il JSON del pezzo dallo stesso Result in memoria di `to_dxf`
-        (MAP.md D82). Spessore da `.meta`; `material` è il grado (es.
-        "S275JR"), "N/D" se non dato. `quantity` = pezzi interi, nel JSON
-        moltiplicata per `meta["split"]` (D83). Vedi `snapbend.io.dxf.to_json`.
+        (MAP.md D82). Spessore da `.meta`; `grade` è il grado (es.
+        "S275JR"), se non dato `meta["grade"]`, poi "N/D". `quantity` = pezzi
+        interi (se non dato `meta["quantity"]`, poi 1), nel JSON moltiplicata
+        per `meta["split"]` (D83, D96). Vedi `snapbend.io.dxf.to_json`.
         """
         from ..io.dxf import to_json
-        return to_json(self, path, material=material, quantity=quantity, extra=extra)
+        return to_json(self, path, grade=grade, quantity=quantity, extra=extra)
 
     def to_dxf(
         self,

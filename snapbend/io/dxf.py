@@ -89,8 +89,8 @@ def to_dxf(
 def to_json(
     flat: "FlatGeometry",
     path: str,
-    material: Optional[str] = None,
-    quantity: int = 1,
+    grade: Optional[str] = None,
+    quantity: Optional[int] = None,
     extra=None,
 ):
     """
@@ -99,22 +99,29 @@ def to_json(
     `topo.save_json` + `part_fields`.
 
     Lo spessore viene da `flat.meta["thickness"]` (se > 0, altrimenti resta
-    "N/D"); il materiale è il GRADO (es. "S275JR"), non la chiave di
+    "N/D"); `grade` è il grado (es. "S275JR"), non la chiave di
     calibrazione `material="acciaio"` del generatore, che qui non c'entra.
     `quantity` è il numero di pezzi INTERI; il JSON scrive `quantity * split`
     (MAP.md D83): un cono in due metà uguali sono due pezzi da tagliare per
     ogni cono. Senza `split` in `.meta` (profili, selle) vale 1.
+    `grade` e `quantity` non dati si prendono da `meta["grade"]` e
+    `meta["quantity"]` del generatore (MAP.md D96); dati qui, vincono.
     `extra`: come in `part_fields`, campi in più per pezzo.
     """
     import topo
     from ..flat.part_fields import NOT_AVAILABLE, part_fields
 
+    meta = flat.meta or {}
+    if grade is None:
+        grade = meta.get("grade")
+    if quantity is None:
+        quantity = meta.get("quantity", 1)
     result = to_topo_result(flat)
-    thickness = (flat.meta or {}).get("thickness") or 0.0
+    thickness = meta.get("thickness") or 0.0
     topo.save_json(result, path, extra=part_fields(
-        material=material if material is not None else NOT_AVAILABLE,
+        grade=grade if grade is not None else NOT_AVAILABLE,
         thickness_mm=thickness if thickness > 0 else NOT_AVAILABLE,
-        quantity=quantity * ((flat.meta or {}).get("split") or 1), extra=extra,
+        quantity=quantity * (meta.get("split") or 1), extra=extra,
     ))
     return result
 

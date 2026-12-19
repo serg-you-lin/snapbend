@@ -266,6 +266,38 @@ class TestCylinderFaceted(unittest.TestCase):
         self.assertEqual(flat.bends[0].rule, "esplicito")
         self.assertAlmostEqual(flat.bends[0].k_factor, 0.4)
 
+    def _measured_calibration(self, external_deduction: float):
+        # "default" plus one measured row for 2 mm at 45° (an 8-facet joint)
+        import json, pathlib
+        from snapbend import Calibration
+        path = pathlib.Path(__file__).parent.parent / "snapbend/data/calibrations/default.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["misurati"] = [{"spessore": 2.0, "angolo": 45.0, "accorciamento_esterno": external_deduction}]
+        return Calibration(data)
+
+    def test_measured_row_wins_on_facets(self):
+        # MAP.md D97: a measured value always wins, explicit K included
+        cal = self._measured_calibration(1.0)
+        plain = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True,
+                         n_facets=8, calibration=cal).develop()
+        forced = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True,
+                          n_facets=8, calibration=cal, facet_k_factor=0.4).develop()
+        for flat in (plain, forced):
+            self.assertEqual(flat.bends[0].rule, "misurato")
+            self.assertIsNone(flat.bends[0].k_factor)
+        self.assertAlmostEqual(plain.meta["width"], forced.meta["width"])
+
+    def test_measured_allowance_inverts_the_deduction(self):
+        # the allowance from a measured row gives back that deduction:
+        # 2*(r + s/2)*tan(b/2) - BA == centerline deduction
+        from snapbend.rules.deduction import external_to_centerline_deduction
+        cal = self._measured_calibration(1.0)
+        flat = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True,
+                        n_facets=8, calibration=cal).develop()
+        r, ba = flat.meta["facet_bend_radius"], flat.bends[0].bend_allowance
+        deduction = 2.0 * (r + 1.0) * math.tan(math.radians(45.0) / 2.0) - ba
+        self.assertAlmostEqual(deduction, external_to_centerline_deduction(1.0, 2.0, 45.0))
+
     def test_polygon_perimeter_converges_to_circle_as_facets_grow(self):
         # Il PERIMETRO del poligono (N*corda) converge alla circonferenza —
         # ma meta["width"] no: include anche l'allowance delle N-1 pieghe,

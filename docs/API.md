@@ -30,8 +30,10 @@ Cone(
     orientation: str = "vertical",           # "vertical" | "horizontal"
     faceted: bool = False, n_facets: int = 8,
     facet_bend_radius: float | None = None,  # esplicito -> batte la calibration
-    facet_k_factor: float | None = None,     # esplicito -> batte la calibration
+    facet_k_factor: float | None = None,     # esplicito -> batte la calibration, non un misurato (D97)
     material: str = "acciaio",
+    grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
+    quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     calibration: "Calibration | str" = "default",   # MAP.md D45
     label: str = "cone",
 )
@@ -83,8 +85,10 @@ Cylinder(
     orientation: str = "vertical",
     faceted: bool = False, n_facets: int = 8,
     facet_bend_radius: float | None = None,  # esplicito -> batte la calibration
-    facet_k_factor: float | None = None,     # esplicito -> batte la calibration
+    facet_k_factor: float | None = None,     # esplicito -> batte la calibration, non un misurato (D97)
     material: str = "acciaio",
+    grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
+    quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     calibration: "Calibration | str" = "default",   # MAP.md D45
     label: str = "cylinder",
 )
@@ -185,6 +189,8 @@ BentProfile(
     thickness: float,
     width: float,
     material: str = "acciaio",
+    grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
+    quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     orientation: str = "horizontal",  # "horizontal" | "vertical"
     label: str = "bent_profile",
     calibration: "Calibration | str" = "default",
@@ -422,7 +428,7 @@ Il contratto neutro fra `snapbend` e chiunque a valle — output di ogni
 |---|---|---|
 | `.to_topo_result()` | `Result` di topo | topo installato |
 | `.to_dxf(path, annotate=True, show_margin_reference=False)` | scrive un file DXF (con `annotate=True`, il blocco note include anche `.bends`, MAP.md D47) | topo installato |
-| `.to_json(path, material=None, quantity=1, extra=None)` | scrive il JSON del pezzo dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `material` è il grado, N/D se non dato. `quantity` = pezzi interi, nel JSON × `meta["split"]` (D83) | topo installato |
+| `.to_json(path, grade=None, quantity=None, extra=None)` | scrive il JSON del pezzo dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `grade` è il grado (es. "S275JR"; nel JSON il campo `grade`), se non dato `meta["grade"]` del generatore, poi N/D. `quantity` = pezzi interi, se non dato `meta["quantity"]`, poi 1; nel JSON × `meta["split"]` (D83, D96) | topo installato |
 
 **Raises**: `ImportError` da entrambi i metodi se topo non è
 installato (messaggio esplicito, `pip install -e <path a topo>`).
@@ -509,7 +515,7 @@ dict sparsi.
 | `cava` | `float \| None` | apertura V usata (data o da tabella) |
 | `deduction` | `float` | accorciamento a mezzeria tolto per questa piega — **`BentProfile` solo**, sempre `0.0` per `Cone`/`Cylinder` |
 | `setback` | `float` | `deduction / 2` — **`BentProfile` solo**, sempre `0.0` per `Cone`/`Cylinder` |
-| `rule` | `str` | `"misurato"` \| `"k_materiale"` \| `"din6935"` \| `"inside_sum"` \| `"esplicito"` (`facet_k_factor` dato a mano, solo `Cone`/`Cylinder`) |
+| `rule` | `str` | `"misurato"` \| `"k_materiale"` \| `"din6935"` \| `"inside_sum"` \| `"esplicito"` (`facet_k_factor` dato a mano, solo `Cone`/`Cylinder`; un misurato vince comunque, D97) |
 | `source` | `str` | provenienza del numero, in chiaro |
 | `fallback` | `bool` | `True` se c'erano misurati per lo spessore ma non per questa combinazione |
 | `k_factor` | `float \| None` | il K usato (`None` per `misurato`/`inside_sum`) |
@@ -636,7 +642,7 @@ snapbend.flat.detect_flat(doc, features=None, *, max_gap=None,
                           bending_tolerance=1.0, engrave_tolerance=1.0,
                           min_inner_distance=None) -> Result
 snapbend.flat.describe_features(cluster) -> dict
-snapbend.flat.part_fields(*, material=None, thickness_mm=None, quantity=1, extra=None) -> Callable
+snapbend.flat.part_fields(*, grade="N/D", thickness_mm="N/D", quantity=1, extra=None) -> Callable
 ```
 
 - **`detect_flat`** — l'unico ingresso (D78). Prende il `topo.Document`, fa
@@ -683,9 +689,9 @@ snapbend.flat.part_fields(*, material=None, thickness_mm=None, quantity=1, extra
 - **`part_fields`** — i dati di lamiera di ogni pezzo, per chi li manda a un
   gestionale o a un CAM (MAP.md D79). Non scrive JSON: restituisce la funzione
   `extra(cluster) -> dict` per `topo.to_json`/`save_json`
-  (`topo.save_json(result, "p.json", extra=part_fields(material="S275JR", thickness_mm=3.0))`).
-  Dal chiamante: `material`, `thickness_mm`, `quantity` (default 1), un valore o
-  `cluster -> valore`; se manca, `material` e `thickness_mm` valgono "N/D" con un `UserWarning` (snapbend non
+  (`topo.save_json(result, "p.json", extra=part_fields(grade="S275JR", thickness_mm=3.0))`).
+  Dal chiamante: `grade` (il grado, es. "S275JR"), `thickness_mm`, `quantity` (default 1), un valore o
+  `cluster -> valore`; se manca, `grade` e `thickness_mm` valgono "N/D" con un `UserWarning` (snapbend non
   propone materiale né spessore); un `None` esplicito non viene scritto; `extra`: altri campi suoi. Dal pezzo:
   `plain_holes_count`, `countersink_count`, `threaded_holes_count`, `holes_count`,
   `bend_count` (colpi di piega, non tratti), `engrave_length_mm`,

@@ -64,7 +64,7 @@ import math
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from ..model.geometry import FlatGeometry, swap_xy, _check_orientation
+from ..model.geometry import FlatGeometry, swap_xy, _check_orientation, order_meta
 from ..rules.deduction import centerline_to_external_flange
 
 # Fattori K indicativi per materiale, rapporto raggio/spessore "standard"
@@ -290,6 +290,8 @@ class BentProfile:
     thickness: float
     width: float
     material: str = "acciaio"
+    grade: Optional[str] = None   # grado del materiale per il JSON, es. "S275JR" (MAP.md D96)
+    quantity: int = 1             # pezzi interi ordinati (MAP.md D96)
     orientation: str = "horizontal"
     label: str = "bent_profile"
     calibration: object = "default"  # Calibration | nome str. Default: K da manuale + tabella cave standard.
@@ -399,6 +401,7 @@ class BentProfile:
             "width": self.width,
             "material": self.material,
             "total_length": total_length,
+            **order_meta(self.grade, self.quantity),
         }
 
         return FlatGeometry(entities=entities, label=self.label, meta=meta,
@@ -432,16 +435,17 @@ def resolve_facet_bend(
     A differenza di `BentProfile`, qui non c'è una deduction da sottrarre
     a una flangia: il bend allowance si SOMMA fra due corde di faccette —
     si usa solo `info.k`/`info.radius` di `DeductionInfo`, mai `.value`.
-    `explicit_radius`/`explicit_k` (`facet_bend_radius`/`facet_k_factor`)
-    battono sempre la calibrazione, stesso principio di `Bend.radius` in
-    `BentProfile` — ma qui esiste anche un override esplicito del K
-    (`BentProfile` non ce l'ha: lì il K lo decide sempre la calibrazione).
+    Una scala sola per ogni piega (MAP.md D97): valore misurato > K
+    esplicito (`facet_k_factor`) > K per materiale > stima DIN 6935. Il
+    misurato vince sempre: il suo accorciamento diventa allowance
+    (`bend_allowance_from_deduction`) e il K resta `None`, come in
+    `BentProfile`. `explicit_radius` (`facet_bend_radius`) dà il raggio.
 
     Ritorna `(radius, k, BendResult)` — il `BendResult` porta
     `bend_allowance` invece di `deduction`/`setback` (qui niente si
     sottrae, si aggiunge).
     """
-    from ..rules.deduction import default_radius, radius_from_v_opening
+    from ..rules.deduction import bend_allowance_from_deduction, default_radius, radius_from_v_opening
 
     cava = calibration.v_opening_for_thickness(thickness)
     info = calibration.deduction_detail(thickness, angle_deg, cava=cava,
@@ -457,13 +461,15 @@ def resolve_facet_bend(
         # serve comunque un raggio per il bend allowance.
         radius = radius_from_v_opening(cava) if cava else default_radius(thickness)
 
-    if explicit_k is not None:
-        k, rule, source, fallback = explicit_k, "esplicito", f"k_factor {explicit_k:g} esplicito (facet_k_factor)", False
+    if info.rule == "misurato":
+        k, rule, source, fallback = None, info.rule, info.source, False
+        bend_allowance = bend_allowance_from_deduction(info.value, radius, thickness, angle_deg)
     else:
-        k, rule, source, fallback = info.k, info.rule, info.source, info.fallback
-
-    bend = Bend(angle=angle_deg, radius=radius, k_factor=k)
-    bend_allowance = bend.bend_allowance(thickness, k)
+        if explicit_k is not None:
+            k, rule, source, fallback = explicit_k, "esplicito", f"k_factor {explicit_k:g} esplicito (facet_k_factor)", False
+        else:
+            k, rule, source, fallback = info.k, info.rule, info.source, info.fallback
+        bend_allowance = Bend(angle=angle_deg, radius=radius, k_factor=k).bend_allowance(thickness, k)
 
     result = BendResult(
         angle=angle_deg, cava=cava, deduction=0.0, setback=0.0,

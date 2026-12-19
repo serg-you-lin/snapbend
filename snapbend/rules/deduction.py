@@ -62,6 +62,16 @@ def bend_deduction(radius: float, thickness: float, angle_deg: float, k: float,
     return 2.0 * setback - bend_allowance
 
 
+def bend_allowance_from_deduction(deduction: float, radius: float, thickness: float,
+                                  angle_deg: float) -> float:
+    """Inversa di `bend_deduction` a mezzeria: dall'accorciamento (es. un
+    valore misurato) alla lunghezza dell'asse neutro nella piega, dato il
+    raggio interno. Serve alle faccette di `Cone`/`Cylinder`, che sommano un
+    allowance fra due corde invece di togliere un accorciamento (MAP.md D45, D97)."""
+    a = math.radians(angle_deg)
+    return 2.0 * (radius + thickness / 2.0) * math.tan(a / 2.0) - deduction
+
+
 def k_din6935(radius: float, thickness: float) -> float:
     """Stima DIN 6935 del fattore K (in [0, 0.5]), dal SOLO rapporto
     raggio/spessore. DIN definisce k' = 0.65 + 0.5·log10(r/s) in [0, 1]

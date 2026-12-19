@@ -61,7 +61,8 @@ Raggio e K delle pieghe sfaccettate (MAP.md D45): dalla `calibration`
 dell'officina, stessa scaletta di `BentProfile` (misurato -> K per
 materiale -> stima DIN 6935) — un giunto sfaccettato è una piega vera,
 fatta sulla stessa pressa. `facet_bend_radius`/`facet_k_factor` restano
-override espliciti, come `Bend.radius`/`Bend.cava` in `BentProfile`.
+override espliciti, come `Bend.radius`/`Bend.cava` in `BentProfile`, ma un
+valore misurato vince anche su `facet_k_factor` (MAP.md D97).
 `develop()` popola `flat.bends` (una `BendResult` per faccetta, tutte
 identiche per un poligono regolare).
 """
@@ -72,7 +73,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
-from ..model.geometry import FlatGeometry, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims
+from ..model.geometry import FlatGeometry, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims, order_meta
 from .bend import resolve_calibration, resolve_facet_bend
 
 
@@ -92,8 +93,10 @@ class Cylinder:
     faceted: bool = False
     n_facets: int = 8
     facet_bend_radius: Optional[float] = None   # esplicito -> batte la calibrazione
-    facet_k_factor: Optional[float] = None      # esplicito -> batte la calibrazione
+    facet_k_factor: Optional[float] = None      # esplicito -> batte la calibrazione, non un misurato (MAP.md D97)
     material: str = "acciaio"
+    grade: Optional[str] = None                 # grado del materiale per il JSON, es. "S275JR" (MAP.md D96)
+    quantity: int = 1                           # pezzi interi ordinati (MAP.md D96)
     calibration: object = "default"             # Calibration | nome str, come BentProfile (MAP.md D45)
     label: str = "cylinder"
 
@@ -198,6 +201,7 @@ class Cylinder:
             "width": width,
             "width_cut": cut_width,
             **extra_meta,
+            **order_meta(self.grade, self.quantity),
         }
 
         return FlatGeometry(

@@ -1,7 +1,7 @@
 """
 tests/flat/test_part_fields.py
 
-`part_fields()`: i dati di lamiera di un pezzo (materiale, spessore, quantità,
+`part_fields()`: i dati di lamiera di un pezzo (grado, spessore, quantità,
 fori, colpi di piega) come `extra` di `topo.to_json`. Il JSON lo scrive topo
 (solo geometria); questi campi li aggiunge snapbend (MAP.md D79).
 """
@@ -32,9 +32,9 @@ class TestPartFields(unittest.TestCase):
         return json.loads(topo.to_json(result, extra=part_fields(**options))), result
 
     def test_i_campi_di_lamiera_nel_json_di_topo(self):
-        data, _ = self._json(material="S275JR", thickness_mm=3.0, quantity=4)
+        data, _ = self._json(grade="S275JR", thickness_mm=3.0, quantity=4)
         cluster = data["clusters"][0]
-        self.assertEqual((cluster["material"], cluster["thickness_mm"], cluster["quantity"]),
+        self.assertEqual((cluster["grade"], cluster["thickness_mm"], cluster["quantity"]),
                          ("S275JR", 3.0, 4))
         self.assertEqual((cluster["holes_count"], cluster["plain_holes_count"]), (2, 2))
         # i campi di topo restano lì, i nostri non li coprono
@@ -60,27 +60,27 @@ class TestPartFields(unittest.TestCase):
 
     def test_materiale_e_spessore_non_si_inventano(self):
         cluster = self._json()[0]["clusters"][0]
-        self.assertEqual((cluster["material"], cluster["thickness_mm"]), ("N/D", "N/D"))
+        self.assertEqual((cluster["grade"], cluster["thickness_mm"]), ("N/D", "N/D"))
         self.assertEqual(cluster["quantity"], 1)
 
     def test_avviso_se_materiale_e_spessore_mancano(self):
         with self.assertWarns(UserWarning) as w:
             self._json()
         testi = [str(x.message) for x in w.warnings]
-        self.assertEqual(sum("material" in t for t in testi), 1)
+        self.assertEqual(sum("grade" in t for t in testi), 1)
         self.assertEqual(sum("thickness_mm" in t for t in testi), 1)
 
     def test_nessun_avviso_se_dati(self):
         import warnings
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            self._json(material="S275JR", thickness_mm=3.0)
+            self._json(grade="S275JR", thickness_mm=3.0)
         self.assertEqual([x for x in w if "part_fields" in str(x.message)], [])
 
     def test_valore_per_pezzo_e_campi_extra(self):
-        data, _ = self._json(material=lambda c: "INOX", extra={"ordine": "A-1"})
+        data, _ = self._json(grade=lambda c: "INOX", extra={"ordine": "A-1"})
         cluster = data["clusters"][0]
-        self.assertEqual((cluster["material"], cluster["ordine"]), ("INOX", "A-1"))
+        self.assertEqual((cluster["grade"], cluster["ordine"]), ("INOX", "A-1"))
 
     def test_perimetro_totale(self):
         data, _ = self._json()
@@ -90,7 +90,7 @@ class TestPartFields(unittest.TestCase):
 
     def test_nessun_nome_di_topo_riusato(self):
         # un nome che topo scrive già darebbe ValueError: lo provano gli altri test passando
-        self._json(material="X", thickness_mm=1.0, quantity=1)
+        self._json(grade="X", thickness_mm=1.0, quantity=1)
 
 
 if __name__ == "__main__":

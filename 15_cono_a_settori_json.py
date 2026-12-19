@@ -20,7 +20,7 @@ BOTTOM_DIAMETER = 250.0
 HEIGHT = 300.0
 THICKNESS = 2.0
 N_FACETS = 8
-MATERIAL = "S275JR"
+GRADE = "S275JR"
 
 OUT_DIR = (Path(__file__).resolve().parent.parent.parent
            / "_debug" / "2026-11-13_snapbend_cono_2_meta_settori")
@@ -35,7 +35,7 @@ def main() -> None:
     ).develop()
 
     flat.to_dxf(str(OUT_DIR / "cono_meta_settori.dxf"))
-    flat.to_json(str(OUT_DIR / "cono_meta_settori.json"), material=MATERIAL)
+    flat.to_json(str(OUT_DIR / "cono_meta_settori.json"), grade=GRADE)
 
     meta = flat.meta
     print(f"Settori per metà: {meta['n_facets']} (cono intero: {meta['n_facets_full']})")
