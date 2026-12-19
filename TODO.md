@@ -9,8 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S7 — Rewrite `13_ARC_splitter_injected_fuzzy_new.py`** on
-  `Overlay`/`Network` (untracked, client data: it stays untracked).
 - [ ] **S8 — One mechanism for features on a generated part** (section
   "Feature sul pezzo generato"): decide with Federico how a feature is added
   to a `FlatGeometry` and the names (`add_hole`/`add_inner` were placeholders);
@@ -146,9 +144,6 @@ fonde `_merge_engrave_copies` con `topo.experimental.merge_near_copies` prima di
 `heal()`, perché `heal()` non fonde gli archi con un ruolo (topo D210/D211) e
 `merge_collinear_overlaps` li lascia doppi per scelta di topo (D50).
 
-- [ ] `13_ARC_splitter_injected_fuzzy_new.py`: tolta la `tolerance`, resta
-  da riscrivere su `Overlay`/`Network` (già qui sopra).
-
 ## Adeguamento a topo 0.21 — comportamenti cambiati, cause misurate (MAP.md D76, 13 novembre)
 
 Suite verde (432). Non erano nomi rinominati ma comportamenti di topo cambiati:
@@ -161,9 +156,12 @@ Suite verde (432). Non erano nomi rinominati ma comportamenti di topo cambiati:
 - [x] **`detect_flat(doc, ...)` al posto di `heal_and_detect`** (MAP.md D78).
 - [x] **`F6`** — un solo cluster è la lettura giusta (Federico, a occhio, 13
   novembre); golden rigenerato, solo quello (MAP.md D76).
-- [ ] `13_ARC_splitter_injected_fuzzy_new.py` (non tracciato, dati cliente)
-  usa ancora `topo.inject`, `cluster.custom`, `flatten_z_flag`: va riscritto
-  su `Overlay`/`Network`, vedi lo split già fatto in `test_layers.py`.
+- [ ] **topo 1.3 layer names.** `to_dxf(..., layers=LAYERS)` warns
+  (`FutureWarning`, topo 1.1): `snapbend.flat.LAYERS` has no entry for
+  `outer`/`inner`/`unknown`, so they fall on the deprecated defaults
+  `OuterContour`/`InnerContour`/`Trash`, which become `outer`/`inner`/`unknown`
+  in 1.3. Decide with Federico: keep the old names in `LAYERS` or move to the
+  new ones (consumers that filter by layer — snapmark's `avoid_layers` — follow).
 
 ## Sezioni di lamiera in una tavola a viste (MAP.md D69)
 
