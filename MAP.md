@@ -2122,3 +2122,19 @@ topo has no public join of open chains into rings (only a private `_chain`):
 `_join_rings` here, and a request in `TODO.md`. Checked on built parts
 (`tests/flat/test_tabs.py`): window with island, two siblings, island in an
 island, a small island, a round one. Version **0.17.0**.
+
+### D94 — `add_tabs(points=...)`: tabs placed by the caller; an island left to fall is an obstacle, never a partner (Federico, 19 Dec 2026)
+Federico: defaults for how many tabs and where, and a way for a caller to put
+them where it wants. Defaults stay D93's (`count=4` rays from the centroid,
+`width=2.0`). `points` is the custom mode, as smoother's manual anchors: one
+tab per point, from the boundary nearest to it (an island or a window, within
+`width`) to the nearest other boundary of the same window, with the same
+fallback when topo rejects the strip. A point near nothing is reported
+(`tab-point-unused`); an island with no point falls.
+
+Found while testing: an island under `min_size` could still be the partner of
+a sibling's tab, and then it was held instead of falling. Now it stays in the
+window's `Facing` as an obstacle (a tab does not cross it) but is never chosen
+as a partner. Checked on every topo primitive as an island (stadium, ellipse,
+B-spline, parabola, hyperbola, formula, clothoid: 4 closed cuts each). The
+default `min_size` is still open (`TODO.md`). Version **0.18.0**.

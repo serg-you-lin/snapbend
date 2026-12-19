@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`33` modules · `146` module-level functions · `26` classes · `5938` lines of code.
+`33` modules · `149` module-level functions · `26` classes · `5988` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -20,7 +20,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 
 | name | kind | location | what |
 |---|---|---|---|
-| `add_tabs` | func | `snapbend/flat/tabs.py:174` | Tabs between every island and its window (MAP.md D93): an island is a |
+| `add_tabs` | func | `snapbend/flat/tabs.py:203` | Tabs between every island and its window (MAP.md D93): an island is a |
 | `_apart` | func | `snapbend/flat/clearance.py:92` | Distance between two boxes (0 when they overlap). |
 | `_arc_point` | func | `snapbend/rules/read_section.py:131` |  |
 | `_assign_to_part` | func | `snapbend/flat/detect.py:898` | Scrive `ce` nel cluster che la contiene; False se nessuno la contiene: |
@@ -54,7 +54,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `clip_bending_lines` | func | `snapbend/flat/trim.py:41` | Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del |
 | `_compose` | func | `snapbend/rules/read_section.py:459` | Tratti dritti della mezzeria + archi -> segmenti apice-apice e angoli |
 | `Cone` | class | `snapbend/core/cone.py:143` |  |
-| `_connected` | func | `snapbend/flat/tabs.py:125` | The clusters joined to `root` by a chain of `links`; `owner` maps each |
+| `_connected` | func | `snapbend/flat/tabs.py:154` | The clusters joined to `root` by a chain of `links`; `owner` maps each |
 | `_contours` | func | `snapbend/drawing/sections.py:59` | (contorno, cluster_ref) per ogni outer, inner e curva chiusa in loose. |
 | `_count_bends` | func | `snapbend/flat/detect.py:357` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
 | `Cylinder` | class | `snapbend/core/cylinder.py:80` |  |
@@ -73,8 +73,9 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_direction` | func | `snapbend/rules/read_section.py:344` |  |
 | `_displacement` | func | `snapbend/flat/clearance.py:169` | The largest move of the boundary: the translation of a rigid one, the |
 | `_dist` | func | `snapbend/rules/read_section.py:123` |  |
+| `_distance` | func | `snapbend/flat/tabs.py:113` |  |
 | `DrawnSection` | class | `snapbend/drawing/sections.py:31` | Una sezione di lamiera trovata nella tavola. |
-| `_drop_clusters` | func | `snapbend/flat/tabs.py:160` | Removes the clusters in `gone` and renumbers every `cluster_ref`. |
+| `_drop_clusters` | func | `snapbend/flat/tabs.py:189` | Removes the clusters in `gone` and renumbers every `cluster_ref`. |
 | `_Edge` | class | `snapbend/rules/read_section.py:146` |  |
 | `_edge_end` | func | `snapbend/model/section.py:408` |  |
 | `_edge_start` | func | `snapbend/model/section.py:400` |  |
@@ -122,7 +123,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_longest` | func | `snapbend/flat/clearance.py:99` |  |
 | `_mark_invalid_inners` | func | `snapbend/flat/detect.py:205` | Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura: |
 | `_measure` | func | `snapbend/flat/clearance.py:104` |  |
-| `_merge` | func | `snapbend/flat/tabs.py:141` | Island `island` becomes material of `host`: its inners, overlay, loose |
+| `_merge` | func | `snapbend/flat/tabs.py:170` | Island `island` becomes material of `host`: its inners, overlay, loose |
 | `_merge_engrave_copies` | func | `snapbend/flat/detect.py:300` | Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno |
 | `_meta_lines` | func | `snapbend/io/dxf.py:322` |  |
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
@@ -136,6 +137,8 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_partner` | func | `snapbend/rules/read_section.py:476` | L'arco concentrico ad `arc` il cui raggio differisce dello spessore. |
 | `_perimeter` | func | `snapbend/flat/detect.py:960` |  |
 | `_perp_distance` | func | `snapbend/rules/read_section.py:349` |  |
+| `_place` | func | `snapbend/flat/tabs.py:117` | One tab from `boundary` at `at`, to the nearest other boundary of |
+| `_points_by_window` | func | `snapbend/flat/tabs.py:137` | ({id(window): [(boundary, point)]}, unused): each caller's point goes to |
 | `polar_point` | func | `snapbend/model/geometry.py:30` | Punto a coordinate polari (angolo in gradi). |
 | `_probe_point` | func | `snapbend/flat/detect.py:946` |  |
 | `_projection_overlap` | func | `snapbend/rules/read_section.py:329` |  |
@@ -417,7 +420,7 @@ _snapbend/flat/roles.py_
 
 - `is_structural(role) -> bool` — L71 — Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/
 
-#### `snapbend/flat/tabs.py` — 260 lines
+#### `snapbend/flat/tabs.py` — 310 lines
 
 _snapbend/flat/tabs.py_
 
@@ -426,11 +429,14 @@ _snapbend/flat/tabs.py_
 - `_level(k: int, windows: Dict[int, Tuple[int, object]]) -> int` — L59 — How many windows contain island `k`: deeper islands are merged first.
 - `_join_rings(pieces: List[list]) -> List[list]` — L67 — The open chains of primitives joined head to tail into closed rings
 - `_holds_at(item: Link, island, at, width: float) -> bool` — L93 — `item` already touches `island` within `2 * width` of `at`.
-- `_tab_island(facing: Facing, island, count: int, width: float, placed: List[Link], warnings: list, name: str) -> None` — L102 — `count` tabs from `island` (an outer of `facing.inside`), at rays equally
-- `_connected(links: List[Link], owner: Dict[int, int], root: int) -> set` — L125 — The clusters joined to `root` by a chain of `links`; `owner` maps each
-- `_merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None` — L141 — Island `island` becomes material of `host`: its inners, overlay, loose
-- `_drop_clusters(result: topo.Result, gone: set) -> None` — L160 — Removes the clusters in `gone` and renumbers every `cluster_ref`.
-- `add_tabs(result: topo.Result, width: float=2.0, count: int=4, min_size: Optional[float]=None) -> topo.Result` — L174 — Tabs between every island and its window (MAP.md D93): an island is a
+- `_tab_island(facing: Facing, island, count: int, width: float, placed: List[Link], warnings: list, name: str, skip: set) -> None` — L102 — `count` tabs from `island` (an outer of `facing.inside`), at rays equally
+- `_distance(contour, at) -> float` — L113
+- `_place(facing: Facing, boundary, at, width: float, placed: List[Link], warnings: list, name: str, skip: set=frozenset()) -> None` — L117 — One tab from `boundary` at `at`, to the nearest other boundary of
+- `_points_by_window(facings: Dict[int, Facing], points: Sequence, width: float) -> Tuple[Dict[int, list], list]` — L137 — ({id(window): [(boundary, point)]}, unused): each caller's point goes to
+- `_connected(links: List[Link], owner: Dict[int, int], root: int) -> set` — L154 — The clusters joined to `root` by a chain of `links`; `owner` maps each
+- `_merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None` — L170 — Island `island` becomes material of `host`: its inners, overlay, loose
+- `_drop_clusters(result: topo.Result, gone: set) -> None` — L189 — Removes the clusters in `gone` and renumbers every `cluster_ref`.
+- `add_tabs(result: topo.Result, width: float=2.0, count: int=4, min_size: Optional[float]=None, points: Optional[Sequence[Tuple[float, float]]]=None) -> topo.Result` — L203 — Tabs between every island and its window (MAP.md D93): an island is a
 
 #### `snapbend/flat/thresholds.py` — 29 lines
 

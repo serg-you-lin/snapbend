@@ -15,7 +15,7 @@ close it again.
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import topo
 from topo.tools.strips import Facing, Link, link, open_boundaries
@@ -100,26 +100,55 @@ def _holds_at(item: Link, island, at, width: float) -> bool:
 
 
 def _tab_island(facing: Facing, island, count: int, width: float, placed: List[Link],
-                warnings: list, name: str) -> None:
+                warnings: list, name: str, skip: set) -> None:
     """`count` tabs from `island` (an outer of `facing.inside`), at rays equally
-    spaced from its centroid; each to the nearest facing boundary, the window or
-    a sibling, falling back to the next nearest if topo rejects the strip."""
-    others = [c for c in facing.boundaries if c is not island]
+    spaced from its centroid (`_place`)."""
     for k in range(count):
         at = _ray_point(island, 2 * math.pi * k / count)
         if at is None or any(_holds_at(item, island, at, width) for item in placed):
             continue   # a sibling's tab already joins this island here
-        by_distance = sorted(others, key=lambda c: math.dist(topo.geometry.nearest_point(c.segments, at), at))
-        reasons = []
-        for partner in by_distance:
-            try:
-                placed.append(link(facing, island, partner, at, width, placed=placed))
-                break
-            except ValueError as exc:
-                reasons.append(str(exc))
-        else:
-            warnings.append(topo.Diagnostic(
-                "tab-rejected", f"tab of an island of {name} not placed: {reasons[0]}", points=[at]))
+        _place(facing, island, at, width, placed, warnings, name, skip)
+
+
+def _distance(contour, at) -> float:
+    return math.dist(topo.geometry.nearest_point(contour.segments, at), at)
+
+
+def _place(facing: Facing, boundary, at, width: float, placed: List[Link],
+           warnings: list, name: str, skip: set = frozenset()) -> None:
+    """One tab from `boundary` at `at`, to the nearest other boundary of
+    `facing` (the window or a sibling) not in `skip` (ids of islands left to
+    fall: obstacles, never partners), falling back to the next nearest if
+    topo rejects the strip; `tab-rejected` if none takes it."""
+    others = sorted((c for c in facing.boundaries if c is not boundary and id(c) not in skip),
+                    key=lambda c: _distance(c, at))
+    reasons = []
+    for partner in others:
+        try:
+            placed.append(link(facing, boundary, partner, at, width, placed=placed))
+            return
+        except ValueError as exc:
+            reasons.append(str(exc))
+    warnings.append(topo.Diagnostic(
+        "tab-rejected", f"tab of an island of {name} not placed: {reasons[0] if reasons else 'no partner'}",
+        points=[at]))
+
+
+def _points_by_window(facings: Dict[int, Facing], points: Sequence, width: float) -> Tuple[Dict[int, list], list]:
+    """({id(window): [(boundary, point)]}, unused): each caller's point goes to
+    the boundary nearest to it, among every window and island; one farther than
+    `width` from all of them is unused (smoother's `_anchors_by_island`)."""
+    by_window: Dict[int, list] = {}
+    unused = []
+    for at in points:
+        at = (float(at[0]), float(at[1]))
+        best = min(((_distance(c, at), key, c) for key, f in facings.items() for c in f.boundaries),
+                   key=lambda t: t[0], default=None)
+        if best is None or best[0] > width:
+            unused.append(at)
+            continue
+        by_window.setdefault(best[1], []).append((best[2], at))
+    return by_window, unused
 
 
 def _connected(links: List[Link], owner: Dict[int, int], root: int) -> set:
@@ -172,7 +201,8 @@ def _drop_clusters(result: topo.Result, gone: set) -> None:
 
 
 def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
-             min_size: Optional[float] = None) -> topo.Result:
+             min_size: Optional[float] = None,
+             points: Optional[Sequence[Tuple[float, float]]] = None) -> topo.Result:
     """
     Tabs between every island and its window (MAP.md D93): an island is a
     cluster that `detect_flat` split off because it lies inside a hole of
@@ -187,6 +217,12 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     whose smaller bbox side is under `min_size` (default `3 * width`) gets
     none and falls; so does one that no chain of tabs joins to its window's
     part (`island-not-tabbed`). Defaults from smoother's prototype.
+
+    `points` puts the tabs where the caller wants them instead: one tab per
+    point, from the boundary nearest to it (an island or a window, within
+    `width` mm, else `tab-point-unused`) to the nearest other boundary facing
+    it. `count` and `min_size` are then not used; an island with no point gets
+    no tab and falls.
 
     A tabbed island is no longer a part of its own: it is material of the part
     around it. Its cluster is merged into the host (inners, overlay, loose
@@ -207,33 +243,47 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     by_window: Dict[int, Tuple[int, object, List[int]]] = {}
     for k, (h, window) in windows.items():
         by_window.setdefault(id(window), (h, window, []))[2].append(k)
+    # every island of a window is in its Facing: an obstacle even when it gets no tab
+    facings = {key: Facing(region=window, inside=[result.clusters[k].outer for k in islands])
+               for key, (h, window, islands) in by_window.items()}
+    chosen: Dict[int, list] = {}
+    if points is not None:
+        chosen, unused = _points_by_window(facings, points, width)
+        for at in unused:
+            result.warnings.append(topo.Diagnostic(
+                "tab-point-unused", f"tab point {at} is on no island nor window (within {width:g} mm)",
+                points=[at]))
 
     gone: set = set()
-    order = sorted(by_window.values(), key=lambda v: -max(_level(k, windows) for k in v[2]))
-    for h, window, islands in order:
+    order = sorted(by_window.items(), key=lambda kv: -max(_level(k, windows) for k in kv[1][2]))
+    for key, (h, window, islands) in order:
         host = result.clusters[h]
         name = host.label or "part"
-        small = [k for k in islands if min(b - a for a, b in zip(result.clusters[k].outer.bbox[:2],
-                                                                     result.clusters[k].outer.bbox[2:])) < min_size]
-        held = [k for k in islands if k not in small]
-        for k in small:
-            result.warnings.append(topo.Diagnostic(
-                "island-not-tabbed", f"island of {name} under {min_size:g} mm, no tabs: it falls",
-                points=[result.clusters[k].outer.centroid]))
-        if not held:
-            continue
-
-        outers = [result.clusters[k].outer for k in held]
-        facing = Facing(region=window, inside=outers)
+        facing = facings[key]
         placed: List[Link] = []
-        for outer in outers:
-            _tab_island(facing, outer, count, width, placed, result.warnings, name)
+        small = set()
+        if points is None:
+            for k in islands:
+                (x0, y0, x1, y1) = result.clusters[k].outer.bbox
+                if min(x1 - x0, y1 - y0) < min_size:
+                    small.add(k)
+                    result.warnings.append(topo.Diagnostic(
+                        "island-not-tabbed", f"island of {name} under {min_size:g} mm, no tabs: it falls",
+                        points=[result.clusters[k].outer.centroid]))
+            skip = {id(result.clusters[k].outer) for k in small}
+            for k in islands:
+                if k not in small:
+                    _tab_island(facing, result.clusters[k].outer, count, width, placed,
+                                result.warnings, name, skip)
+        else:
+            for boundary, at in chosen.get(key, []):
+                _place(facing, boundary, at, width, placed, result.warnings, name)
 
-        owner = {id(window): h, **{id(result.clusters[k].outer): k for k in held}}
+        owner = {id(window): h, **{id(result.clusters[k].outer): k for k in islands}}
         joined = _connected(placed, owner, h)
         links = [item for item in placed if owner[id(item.a)] in joined]
-        for k in held:
-            if k not in joined:
+        for k in islands:
+            if k not in joined and k not in small:
                 result.warnings.append(topo.Diagnostic(
                     "island-not-tabbed", f"island of {name}: no tab joins it to the part, it falls",
                     points=[result.clusters[k].outer.centroid]))
@@ -254,7 +304,7 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
             gone.add(k)
         result.warnings.append(topo.Diagnostic(
             "island-tabbed", f"{len(joined) - 1} island(s) of {name} held by {len(links)} tab(s)",
-            points=[outer.centroid for outer in outers]))
+            points=[result.clusters[k].outer.centroid for k in sorted(joined - {h})]))
 
     _drop_clusters(result, gone)
     return result

@@ -29,6 +29,10 @@ when done, together with the item in its section.
   sciolte, non quello di `result.texts`: oggi snapbend non chiama `anchor_texts`,
   da rivedere se lo farà. (`add_tabs` invece sposta e rinumera anche i testi.)
 - [ ] **Linguette: non ancora provate su un file reale** (D93: solo pezzi costruiti).
+- [ ] **Linguette: la misura minima di default.** Oggi un'isola col lato bbox minore
+  sotto `min_size` = 3 × larghezza (6 mm, il default di smoother) non prende linguette
+  e cade. Federico, 19 dicembre: non sa ancora quanto deve essere; da decidere con
+  un caso vero.
 
 ## JSON dei pezzi generati (MAP.md D82, D83)
 

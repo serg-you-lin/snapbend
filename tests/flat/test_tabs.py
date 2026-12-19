@@ -90,6 +90,33 @@ class TestAddTabs(unittest.TestCase):
         new = next(k for k, c in enumerate(result.clusters) if c.outer.bbox[0] > 300)
         self.assertTrue(all(c.cluster_ref == new for c in curves))
 
+    def test_punti_del_chiamante(self):
+        # due linguette scelte a mano: una sul lato destro dell'isola, una sulla finestra in alto
+        result = _read(fg.rectangle(200, 120) + fg.rectangle(120, 80) + fg.rectangle(70, 40))
+        add_tabs(result, points=[(35, 0), (0, 40), (500, 500)])
+        self.assertEqual(len(result.clusters), 1)
+        self.assertEqual(len(result.clusters[0].inners), 2)
+        self.assertIn("tab-point-unused", _codes(result))
+
+    def test_punti_isola_senza_punti_cade(self):
+        result = _read(fg.rectangle(200, 120) + fg.rectangle(160, 80)
+                       + fg.rectangle(60, 60, center=(-40, 0)) + fg.rectangle(20, 20, center=(40, 0)))
+        add_tabs(result, points=[(-70, 0)])
+        self.assertEqual(len(result.clusters), 2)       # piastra con la grande, la piccola cade
+        self.assertIn("island-not-tabbed", _codes(result))
+
+    def test_isola_piccola_e_ostacolo(self):
+        # la piccola sta fra la grande e la finestra: la linguetta a destra della grande
+        # non la attraversa
+        result = _read(fg.rectangle(200, 120) + fg.rectangle(160, 80)
+                       + fg.rectangle(60, 40, center=(-30, 0)) + fg.rectangle(4, 4, center=(25, 0)))
+        add_tabs(result)
+        small = [c for c in result.clusters if c.outer.bbox[2] - c.outer.bbox[0] < 5]
+        self.assertEqual(len(small), 1)
+        for cut in result.clusters[0].inners:
+            self.assertFalse(topo.to_shapely(cut).intersects(topo.to_shapely(small[0].outer).boundary)
+                             and not topo.to_shapely(cut).contains(topo.to_shapely(small[0].outer)))
+
     def test_argomenti(self):
         result = _read(fg.rectangle(100, 100))
         for bad in (0, -1, float("nan")):
@@ -97,6 +124,44 @@ class TestAddTabs(unittest.TestCase):
                 add_tabs(result, width=bad)
         with self.assertRaises(ValueError):
             add_tabs(result, count=0)
+
+
+P = topo.primitives
+
+
+def _closed_by_chord(curve):
+    a, b = curve.endpoints()
+    return [curve, P.LineSeg(start=tuple(b), end=tuple(a))]
+
+
+# un'isola per primitiva di topo, chiusa da una corda dove serve
+_ISLANDS = {
+    "stadium": lambda: fg.stadium(100, 40),
+    "ellipse": lambda: fg.ellipse(100, 50),
+    "bspline": lambda: _closed_by_chord(P.BSplineSeg(3, [(-50, 0), (-50, 60), (50, 60), (50, 0)],
+                                                     [0, 0, 0, 0, 1, 1, 1, 1])),
+    "parabola": lambda: _closed_by_chord(P.ParabolaSeg((0, -30), (0, -20), -40, 40)),
+    "hyperbola": lambda: _closed_by_chord(P.HyperbolaSeg((0, -60), (30, 0), 1.0, -1.2, 1.2)),
+    "formula": lambda: _closed_by_chord(P.FormulaSeg("t", "40*cos(t/30)", -45, 45)),
+    "clothoid": lambda: _closed_by_chord(P.ClothoidSeg((-40, -20), 0.0, 60.0, 0.0, 100.0)),
+}
+
+
+class TestPrimitives(unittest.TestCase):
+
+    def test_ogni_primitiva(self):
+        for name, build in _ISLANDS.items():
+            with self.subTest(primitive=name):
+                ring = build()
+                result = _read(fg.rectangle(320, 320) + fg.rectangle(220, 220) + ring)
+                self.assertEqual(len(result.clusters), 2)
+                island_area = result.clusters[1].outer.area
+                add_tabs(result)
+                self.assertEqual(len(result.clusters), 1)
+                self.assertEqual(len(result.clusters[0].inners), 4)
+                self.assertEqual(_codes(result), ["island-tabbed"])
+                # i tagli stanno tutti nell'anello fra finestra e isola
+                self.assertLess(sum(c.area for c in result.clusters[0].inners), 220 * 220 - island_area)
 
 
 if __name__ == "__main__":

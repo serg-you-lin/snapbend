@@ -791,7 +791,8 @@ widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
 
 ```python
 snapbend.flat.add_tabs(result, width: float = 2.0, count: int = 4,
-                       min_size: float | None = None) -> Result
+                       min_size: float | None = None,
+                       points: Sequence[tuple[float, float]] | None = None) -> Result
 ```
 
 Tabs (micro-joints) that keep every island in its window (D93). An island is
@@ -802,9 +803,16 @@ the nearest facing boundary — the window, or a sibling island in the same
 window when that one is nearer. The strips are `topo.tools.strips`: one that
 would cross another cut or another tab is rejected and the next nearest
 boundary is tried. An island whose smaller bbox side is under `min_size`
-(default `3 * width`) gets none and falls; so does one that no chain of tabs
-joins to the part. Defaults from smoother's prototype. Run it last: an opened
-cut is not closed again by `heal`.
+(default `3 * width`) gets none and falls — it is still an obstacle, never a
+tab's partner; so does one that no chain of tabs joins to the part. Defaults
+from smoother's prototype. Works on every topo primitive (lines, arcs,
+ellipses, B-splines, parabolas, hyperbolas, formulas, clothoids). Run it
+last: an opened cut is not closed again by `heal`.
+
+`points` places the tabs by hand instead (D94): one tab per point, from the
+boundary nearest to it — an island or a window, within `width` mm, else a
+`tab-point-unused` warning — to the nearest other boundary facing it.
+`count` and `min_size` are not used; an island with no point falls.
 
 **Mutates** `result`: a tabbed island is merged into the part around it (its
 inners, overlay, loose curves and texts go to the host, its cluster leaves
@@ -819,6 +827,7 @@ not an int >= 1.
 ```python
 result = detect_flat(doc, "all")
 add_tabs(result, width=1.5, count=3)
+add_tabs(result, points=[(35, 0), (0, 40)])   # by hand: on the island, on the window
 ```
 
 ```python
