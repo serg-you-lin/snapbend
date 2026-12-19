@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`32` modules · `136` module-level functions · `26` classes · `5677` lines of code.
+`33` modules · `146` module-level functions · `26` classes · `5938` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -20,6 +20,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 
 | name | kind | location | what |
 |---|---|---|---|
+| `add_tabs` | func | `snapbend/flat/tabs.py:174` | Tabs between every island and its window (MAP.md D93): an island is a |
 | `_apart` | func | `snapbend/flat/clearance.py:92` | Distance between two boxes (0 when they overlap). |
 | `_arc_point` | func | `snapbend/rules/read_section.py:131` |  |
 | `_assign_to_part` | func | `snapbend/flat/detect.py:898` | Scrive `ce` nel cluster che la contiene; False se nessuno la contiene: |
@@ -53,6 +54,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `clip_bending_lines` | func | `snapbend/flat/trim.py:41` | Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del |
 | `_compose` | func | `snapbend/rules/read_section.py:459` | Tratti dritti della mezzeria + archi -> segmenti apice-apice e angoli |
 | `Cone` | class | `snapbend/core/cone.py:143` |  |
+| `_connected` | func | `snapbend/flat/tabs.py:125` | The clusters joined to `root` by a chain of `links`; `owner` maps each |
 | `_contours` | func | `snapbend/drawing/sections.py:59` | (contorno, cluster_ref) per ogni outer, inner e curva chiusa in loose. |
 | `_count_bends` | func | `snapbend/flat/detect.py:357` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
 | `Cylinder` | class | `snapbend/core/cylinder.py:80` |  |
@@ -72,6 +74,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_displacement` | func | `snapbend/flat/clearance.py:169` | The largest move of the boundary: the translation of a rigid one, the |
 | `_dist` | func | `snapbend/rules/read_section.py:123` |  |
 | `DrawnSection` | class | `snapbend/drawing/sections.py:31` | Una sezione di lamiera trovata nella tavola. |
+| `_drop_clusters` | func | `snapbend/flat/tabs.py:160` | Removes the clusters in `gone` and renumbers every `cluster_ref`. |
 | `_Edge` | class | `snapbend/rules/read_section.py:146` |  |
 | `_edge_end` | func | `snapbend/model/section.py:408` |  |
 | `_edge_start` | func | `snapbend/model/section.py:400` |  |
@@ -103,6 +106,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_handle_engrave_closed_loose` | func | `snapbend/flat/detect.py:858` | Come _handle_engrave_open ma per una traccia engrave già chiusa |
 | `_handle_engrave_open` | func | `snapbend/flat/detect.py:842` | Una traccia engrave aperta va al cluster che la contiene |
 | `_has_concentric_pair` | func | `snapbend/rules/read_section.py:357` |  |
+| `_holds_at` | func | `snapbend/flat/tabs.py:93` | `item` already touches `island` within `2 * width` of `at`. |
 | `Hole` | class | `snapbend/flat/model/hole.py:28` |  |
 | `_hole_from_contour` | func | `snapbend/flat/detect.py:750` |  |
 | `_in_void` | func | `snapbend/flat/detect.py:342` | Il punto non sta sul materiale del pezzo: fuori dall'outer (un intaglio, |
@@ -110,12 +114,15 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_is_countersink_bottom` | func | `snapbend/flat/detect.py:137` | L'inner è il cerchio piccolo di una svasatura: un cerchio concentrico al |
 | `is_structural` | func | `snapbend/flat/roles.py:71` | Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/ |
 | `is_threaded_hole` | func | `snapbend/flat/holes.py:17` | True se attorno al cerchio c'è un arco a ~270° (entro ``angle_tolerance`` |
+| `_join_rings` | func | `snapbend/flat/tabs.py:67` | The open chains of primitives joined head to tail into closed rings |
 | `_joints` | func | `snapbend/flat/clearance.py:69` | Control points that are the same point of the ring: the last of a |
 | `k_din6935` | func | `snapbend/rules/deduction.py:65` | Stima DIN 6935 del fattore K (in [0, 0.5]), dal SOLO rapporto |
 | `_labeled_hole_from_contour` | func | `snapbend/flat/detect.py:767` | `Contour` con ruolo foro da role_rules → `Hole(source="labeled")`. |
+| `_level` | func | `snapbend/flat/tabs.py:59` | How many windows contain island `k`: deeper islands are merged first. |
 | `_longest` | func | `snapbend/flat/clearance.py:99` |  |
 | `_mark_invalid_inners` | func | `snapbend/flat/detect.py:205` | Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura: |
 | `_measure` | func | `snapbend/flat/clearance.py:104` |  |
+| `_merge` | func | `snapbend/flat/tabs.py:141` | Island `island` becomes material of `host`: its inners, overlay, loose |
 | `_merge_engrave_copies` | func | `snapbend/flat/detect.py:300` | Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno |
 | `_meta_lines` | func | `snapbend/io/dxf.py:322` |  |
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
@@ -135,6 +142,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_promote_geometric_holes` | func | `snapbend/flat/detect.py:690` |  |
 | `_proxy_pts` | func | `snapbend/flat/detect.py:80` | Vertici di un proxy aperto (OpenCurve), derivati dai suoi segmenti nativi. |
 | `radius_from_v_opening` | func | `snapbend/rules/deduction.py:96` | Stima del raggio interno di piega in aria da una cava a V. |
+| `_ray_point` | func | `snapbend/flat/tabs.py:26` | Where the ray from the contour's centroid at `angle` (radians) leaves its |
 | `_read` | func | `snapbend/drawing/sections.py:75` | `read_section()` sugli spigoli del contorno; `None` se ha spigoli che |
 | `read_section` | func | `snapbend/rules/read_section.py:190` |  |
 | `_recover_centerline` | func | `snapbend/rules/read_section.py:397` | Returns (segments, angles, pure_arc_radius, pure_arc_angle_deg) - the |
@@ -160,6 +168,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_split_islands` | func | `snapbend/flat/detect.py:153` | Un inner a profondità pari dentro un foro è materiale staccato: tagliato |
 | `swap_xy` | func | `snapbend/model/geometry.py:101` | Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il |
 | `_sweep_deg` | func | `snapbend/rules/read_section.py:136` | Signed sweep from a0 to a1 in (-360, 360), positive when ccw. |
+| `_tab_island` | func | `snapbend/flat/tabs.py:102` | `count` tabs from `island` (an outer of `facing.inside`), at rays equally |
 | `_tangent` | func | `snapbend/rules/read_section.py:571` | La retta tocca l'arco in un suo capo ed è perpendicolare al raggio lì. |
 | `_thickness` | func | `snapbend/rules/read_section.py:255` |  |
 | `tipo_cliente_coerente` | func | `snapbend/rules/deduction.py:428` | Controlla che una calibrazione mantenga la promessa del suo |
@@ -174,6 +183,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_weights` | func | `snapbend/rules/read_section.py:380` | valore -> peso totale (o conteggio), i valori entro 1e-3 contano come uno. |
 | `_widen_cluster` | func | `snapbend/flat/clearance.py:178` |  |
 | `widen_gaps` | func | `snapbend/flat/clearance.py:250` | Every local minimum of the distance between the cuts of a part brought to |
+| `_windows` | func | `snapbend/flat/tabs.py:39` | {island index: (host index, window)}: the island is a cluster whose outer |
 | `_write_entity` | func | `snapbend/flat/detect.py:926` | I dati dell'entità nell'overlay, sotto `<tipo>_entities`. La piega no: è |
 | `_write_flange_quotes` | func | `snapbend/io/dxf.py:285` |  |
 | `_write_meta_block` | func | `snapbend/io/dxf.py:371` |  |
@@ -272,7 +282,7 @@ _snapbend/drawing/sections.py_
 
 ### `snapbend/flat/`
 
-#### `snapbend/flat/__init__.py` — 36 lines
+#### `snapbend/flat/__init__.py` — 37 lines
 
 _snapbend/flat/__init__.py_
 
@@ -406,6 +416,21 @@ _snapbend/flat/part_fields.py_
 _snapbend/flat/roles.py_
 
 - `is_structural(role) -> bool` — L71 — Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/
+
+#### `snapbend/flat/tabs.py` — 260 lines
+
+_snapbend/flat/tabs.py_
+
+- `_ray_point(contour, angle: float) -> Optional[Tuple[float, float]]` — L26 — Where the ray from the contour's centroid at `angle` (radians) leaves its
+- `_windows(result: topo.Result) -> Dict[int, Tuple[int, object]]` — L39 — {island index: (host index, window)}: the island is a cluster whose outer
+- `_level(k: int, windows: Dict[int, Tuple[int, object]]) -> int` — L59 — How many windows contain island `k`: deeper islands are merged first.
+- `_join_rings(pieces: List[list]) -> List[list]` — L67 — The open chains of primitives joined head to tail into closed rings
+- `_holds_at(item: Link, island, at, width: float) -> bool` — L93 — `item` already touches `island` within `2 * width` of `at`.
+- `_tab_island(facing: Facing, island, count: int, width: float, placed: List[Link], warnings: list, name: str) -> None` — L102 — `count` tabs from `island` (an outer of `facing.inside`), at rays equally
+- `_connected(links: List[Link], owner: Dict[int, int], root: int) -> set` — L125 — The clusters joined to `root` by a chain of `links`; `owner` maps each
+- `_merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None` — L141 — Island `island` becomes material of `host`: its inners, overlay, loose
+- `_drop_clusters(result: topo.Result, gone: set) -> None` — L160 — Removes the clusters in `gone` and renumbers every `cluster_ref`.
+- `add_tabs(result: topo.Result, width: float=2.0, count: int=4, min_size: Optional[float]=None) -> topo.Result` — L174 — Tabs between every island and its window (MAP.md D93): an island is a
 
 #### `snapbend/flat/thresholds.py` — 29 lines
 
@@ -578,7 +603,7 @@ Which `snapbend` modules each module imports — "what works with what". Modules
 | `snapbend/core/cylinder.py` | `snapbend.core.bend` · `snapbend.model.geometry` |
 | `snapbend/drawing/__init__.py` | `snapbend.drawing.sections` |
 | `snapbend/drawing/sections.py` | `snapbend.rules.read_section` |
-| `snapbend/flat/__init__.py` | `snapbend.flat.clearance` · `snapbend.flat.detect` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.flat.thresholds` · `snapbend.flat.trim` |
+| `snapbend/flat/__init__.py` | `snapbend.flat.clearance` · `snapbend.flat.detect` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.flat.tabs` · `snapbend.flat.thresholds` · `snapbend.flat.trim` |
 | `snapbend/flat/detect.py` | `snapbend.flat.holes` · `snapbend.flat.model` · `snapbend.flat.roles` · `snapbend.flat.thresholds` |
 | `snapbend/flat/holes.py` | `snapbend.flat.thresholds` |
 | `snapbend/flat/model/__init__.py` | `snapbend.flat.model.bending_line` · `snapbend.flat.model.classified` · `snapbend.flat.model.engraving` · `snapbend.flat.model.hole` · `snapbend.flat.model.invalid` · `snapbend.flat.model.render` |

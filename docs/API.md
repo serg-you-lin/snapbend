@@ -787,6 +787,40 @@ result = detect_flat(doc, "holes")
 widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
 ```
 
+### `add_tabs`
+
+```python
+snapbend.flat.add_tabs(result, width: float = 2.0, count: int = 4,
+                       min_size: float | None = None) -> Result
+```
+
+Tabs (micro-joints) that keep every island in its window (D93). An island is
+a cluster `detect_flat` split off because it lies inside a hole of another
+part (D88). The outer of a part never gets tabs. Each island gets `count`
+tabs `width` mm wide, at rays equally spaced from its centroid; each goes to
+the nearest facing boundary — the window, or a sibling island in the same
+window when that one is nearer. The strips are `topo.tools.strips`: one that
+would cross another cut or another tab is rejected and the next nearest
+boundary is tried. An island whose smaller bbox side is under `min_size`
+(default `3 * width`) gets none and falls; so does one that no chain of tabs
+joins to the part. Defaults from smoother's prototype. Run it last: an opened
+cut is not closed again by `heal`.
+
+**Mutates** `result`: a tabbed island is merged into the part around it (its
+inners, overlay, loose curves and texts go to the host, its cluster leaves
+`result.clusters`, every `cluster_ref` is renumbered); the window and the
+island's outer are replaced in `cluster.inners` by the closed cuts left
+between the tabs. Deeper islands are merged first. `Diagnostic`s:
+`island-tabbed` per window, `island-not-tabbed` per island that falls,
+`tab-rejected` per tab topo refused on every boundary.
+**Raises** `ValueError` if `width` is not a finite number > 0 or `count` is
+not an int >= 1.
+
+```python
+result = detect_flat(doc, "all")
+add_tabs(result, width=1.5, count=3)
+```
+
 ```python
 import topo, topo_dxf
 from snapbend.flat import detect_flat, describe_features

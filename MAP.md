@@ -2094,3 +2094,31 @@ translated to 2.001 mm. Not yet measured: smoother's `data/` panel at 1 mm.
 Timing goes to a topo session: `gaps` takes 9.7 s on a spline with a triple
 control point, 0.11 s without (`TODO.md`, "Richieste a topo"). Version
 **0.16.0**.
+
+### D93 — `add_tabs(result, width, count, min_size)`: tabs keep an island in its window; the tabbed island is material of the host (Federico, 19 Dec 2026)
+Federico's rule, already settled in smoother: the outer of a part never gets
+tabs; a contour at depth 2 is tabbed to its window at depth 1, 4 to 3, and so
+on; a sibling in the same window is tabbed instead of the window when it is
+nearer. Smoother's `bridge_islands` (`smoother/pipeline.py`) is the
+prototype, `topo.tools.strips` (topo D142) the mechanism: `Facing`, `link`
+(which rejects a strip that crosses a cut or another strip),
+`open_boundaries`. Defaults are smoother's: `width=2.0`, `count=4` rays
+equally spaced from the centroid, `min_size = 3 * width` on the smaller bbox
+side. Policy added here: each tab goes to the nearest facing boundary and
+falls back to the next one if topo rejects it; a tab where a sibling's tab
+already joins the island is skipped.
+
+Since D88 splits an island into a cluster of its own, the window is found
+again by containment (the smallest odd-depth inner of another cluster that
+contains the island's outer). A tabbed island does not fall, so it is no
+longer a part of its own: its cluster is merged into the host (inners,
+overlay, loose curves, texts; `cluster_ref` renumbered), and the window and
+the island's outer are replaced by the closed cuts between the tabs — the
+same thing a `heal` of the output file would read. Deeper islands go first.
+An island under `min_size`, or joined to the part by no chain of tabs,
+stays a separate cluster and falls (`island-not-tabbed`).
+
+topo has no public join of open chains into rings (only a private `_chain`):
+`_join_rings` here, and a request in `TODO.md`. Checked on built parts
+(`tests/flat/test_tabs.py`): window with island, two siblings, island in an
+island, a small island, a round one. Version **0.17.0**.
