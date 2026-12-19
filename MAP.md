@@ -2138,3 +2138,18 @@ window's `Facing` as an obstacle (a tab does not cross it) but is never chosen
 as a partner. Checked on every topo primitive as an island (stadium, ellipse,
 B-spline, parabola, hyperbola, formula, clothoid: 4 closed cuts each). The
 default `min_size` is still open (`TODO.md`). Version **0.18.0**.
+
+### D95 — `add_tabs`: `min_size` is 1 mm by default and is the scrap threshold; `small_to_loose` sends a small island to `loose` (Federico, 19 Dec 2026)
+The minimum size under which an island gets no tabs and the "piece or scrap"
+threshold of D88 are one number. 6 mm (`3 * width`, smoother's default) is too
+high; Federico: 1 mm, the smaller bbox side, a fixed default no longer tied to
+the tab width. He does not know the right value yet: it stays an argument.
+An island narrower than a tab is still tried; topo rejects tabs that do not
+fit and the island falls with `island-not-tabbed`.
+
+With `small_to_loose=True` an island under `min_size` is not a part at all:
+its cluster leaves `result.clusters` and its outer, inners and closed overlay
+items go to `result.loose` as `unknown` closed curves with the host's
+`cluster_ref` (`island-to-loose`), where every reading puts what is nobody's.
+Default off: without it the island stays a cluster and falls, as in D88.
+Version **0.19.0**.

@@ -791,8 +791,9 @@ widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
 
 ```python
 snapbend.flat.add_tabs(result, width: float = 2.0, count: int = 4,
-                       min_size: float | None = None,
-                       points: Sequence[tuple[float, float]] | None = None) -> Result
+                       min_size: float = 1.0,
+                       points: Sequence[tuple[float, float]] | None = None,
+                       small_to_loose: bool = False) -> Result
 ```
 
 Tabs (micro-joints) that keep every island in its window (D93). An island is
@@ -802,9 +803,11 @@ tabs `width` mm wide, at rays equally spaced from its centroid; each goes to
 the nearest facing boundary — the window, or a sibling island in the same
 window when that one is nearer. The strips are `topo.tools.strips`: one that
 would cross another cut or another tab is rejected and the next nearest
-boundary is tried. An island whose smaller bbox side is under `min_size`
-(default `3 * width`) gets none and falls — it is still an obstacle, never a
-tab's partner; so does one that no chain of tabs joins to the part. Defaults
+boundary is tried. An island whose smaller bbox side is under `min_size` mm
+(default 1, D95) gets none and falls — it is still an obstacle, never a
+tab's partner; with `small_to_loose=True` it is not a part either: its
+cluster leaves `result.clusters` and its contours go to `result.loose` as
+`unknown` closed curves of the host (`island-to-loose`); so does one that no chain of tabs joins to the part. Defaults
 from smoother's prototype. Works on every topo primitive (lines, arcs,
 ellipses, B-splines, parabolas, hyperbolas, formulas, clothoids). Run it
 last: an opened cut is not closed again by `heal`.
@@ -822,7 +825,7 @@ between the tabs. Deeper islands are merged first. `Diagnostic`s:
 `island-tabbed` per window, `island-not-tabbed` per island that falls,
 `tab-rejected` per tab topo refused on every boundary.
 **Raises** `ValueError` if `width` is not a finite number > 0 or `count` is
-not an int >= 1.
+not an int >= 1, or `min_size` is not a finite number >= 0.
 
 ```python
 result = detect_flat(doc, "all")

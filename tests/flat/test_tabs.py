@@ -67,9 +67,29 @@ class TestAddTabs(unittest.TestCase):
 
     def test_isola_piccola_cade(self):
         result = _read(fg.rectangle(200, 120) + fg.rectangle(40, 30) + fg.rectangle(5, 4))
-        add_tabs(result)
+        add_tabs(result, min_size=6)
         self.assertEqual(len(result.clusters), 2)
         self.assertIn("island-not-tabbed", _codes(result))
+
+    def test_misura_minima_di_default_1_mm(self):
+        # 5x4 sta sopra 1 mm: prende le linguette; 0.8x0.8 sta sotto: cade
+        result = _read(fg.rectangle(200, 120) + fg.rectangle(40, 30, center=(-50, 0)) + fg.rectangle(5, 4, center=(-50, 0))
+                       + fg.rectangle(20, 20, center=(50, 0)) + fg.rectangle(0.8, 0.8, center=(50, 0)))
+        add_tabs(result)
+        self.assertEqual(len(result.clusters), 2)
+        self.assertLess(result.clusters[1].outer.bbox[2] - result.clusters[1].outer.bbox[0], 1)
+
+    def test_isola_piccola_in_loose(self):
+        result = _read(fg.rectangle(200, 120) + fg.rectangle(40, 30) + fg.rectangle(5, 4))
+        loose_before = len(result.loose)
+        add_tabs(result, min_size=6, small_to_loose=True)
+        self.assertEqual(len(result.clusters), 1)
+        self.assertEqual(len(result.loose), loose_before + 1)
+        curve = result.loose[-1]
+        self.assertEqual(curve.role, topo.model.ContourRole.UNKNOWN)
+        self.assertEqual(curve.cluster_ref, 0)
+        self.assertEqual(_codes(result), ["island-to-loose"])
+        self.assertEqual(len(result.clusters[0].inners), 1)   # la finestra resta intera
 
     def test_isola_tonda(self):
         result = _read(fg.rectangle(200, 120) + fg.circle(40) + fg.circle(30))
@@ -110,7 +130,7 @@ class TestAddTabs(unittest.TestCase):
         # non la attraversa
         result = _read(fg.rectangle(200, 120) + fg.rectangle(160, 80)
                        + fg.rectangle(60, 40, center=(-30, 0)) + fg.rectangle(4, 4, center=(25, 0)))
-        add_tabs(result)
+        add_tabs(result, min_size=6)
         small = [c for c in result.clusters if c.outer.bbox[2] - c.outer.bbox[0] < 5]
         self.assertEqual(len(small), 1)
         for cut in result.clusters[0].inners:
@@ -124,6 +144,8 @@ class TestAddTabs(unittest.TestCase):
                 add_tabs(result, width=bad)
         with self.assertRaises(ValueError):
             add_tabs(result, count=0)
+        with self.assertRaises(ValueError):
+            add_tabs(result, min_size=-1)
 
 
 P = topo.primitives

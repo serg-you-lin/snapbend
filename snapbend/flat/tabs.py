@@ -167,6 +167,25 @@ def _connected(links: List[Link], owner: Dict[int, int], root: int) -> set:
     return {k for k in set(owner.values()) if find(k) == find(root)}
 
 
+def _to_loose(result: topo.Result, host: int, island: int) -> None:
+    """Island `island` is not a part: its outer, its inners and the closed
+    items of its overlay become `unknown` curves of `result.loose`, owned by
+    `host`; its loose curves and texts pass to the host."""
+    source = result.clusters[island]
+    rings = [source.outer.segments, *(c.segments for c in source.inners)]
+    if source.overlay is not None:
+        rings += [item.segments for name in source.overlay.names() for item in source.features(name)
+                  if getattr(item, "segments", None)]
+    result.loose += [topo.model.ClosedCurve(role=topo.model.ContourRole.UNKNOWN,
+                                            segments=list(ring), cluster_ref=host) for ring in rings]
+    for thing in [*result.loose, *result.texts]:
+        if getattr(thing, "cluster_ref", None) == island:
+            thing.cluster_ref = host
+    result.warnings.append(topo.Diagnostic(
+        "island-to-loose", f"island of {result.clusters[host].label or 'part'} under the minimum size, "
+                           f"moved to loose", points=[source.outer.centroid]))
+
+
 def _merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None:
     """Island `island` becomes material of `host`: its inners, overlay, loose
     curves and texts pass to the host."""
@@ -201,8 +220,9 @@ def _drop_clusters(result: topo.Result, gone: set) -> None:
 
 
 def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
-             min_size: Optional[float] = None,
-             points: Optional[Sequence[Tuple[float, float]]] = None) -> topo.Result:
+             min_size: float = 1.0,
+             points: Optional[Sequence[Tuple[float, float]]] = None,
+             small_to_loose: bool = False) -> topo.Result:
     """
     Tabs between every island and its window (MAP.md D93): an island is a
     cluster that `detect_flat` split off because it lies inside a hole of
@@ -214,9 +234,13 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     or a sibling island in the same window when that one is nearer. topo
     builds the strip and rejects one that would cross another cut or another
     tab (`tab-rejected`); then the next nearest boundary is tried. An island
-    whose smaller bbox side is under `min_size` (default `3 * width`) gets
-    none and falls; so does one that no chain of tabs joins to its window's
-    part (`island-not-tabbed`). Defaults from smoother's prototype.
+    whose smaller bbox side is under `min_size` mm gets none and falls; so
+    does one that no chain of tabs joins to its window's part
+    (`island-not-tabbed`). `width` and `count` from smoother's prototype,
+    `min_size` Federico's (D95). With `small_to_loose` an island under
+    `min_size` is not a part: its cluster leaves `result.clusters` and its
+    contours go to `result.loose` as `unknown` curves of the host
+    (`island-to-loose`).
 
     `points` puts the tabs where the caller wants them instead: one tab per
     point, from the boundary nearest to it (an island or a window, within
@@ -231,13 +255,15 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     are merged first.
 
     Mutates `result` in place and returns it. Raises `ValueError` if `width`
-    is not a finite number > 0 or `count` is not an int >= 1.
+    or `min_size` is not a finite number (> 0, >= 0) or `count` is not an
+    int >= 1.
     """
     if not isinstance(width, (int, float)) or not math.isfinite(width) or width <= 0:
         raise ValueError(f"add_tabs(): width must be a finite number > 0, got {width!r}")
     if not isinstance(count, int) or count < 1:
         raise ValueError(f"add_tabs(): count must be an int >= 1, got {count!r}")
-    min_size = 3 * width if min_size is None else min_size
+    if not isinstance(min_size, (int, float)) or not math.isfinite(min_size) or min_size < 0:
+        raise ValueError(f"add_tabs(): min_size must be a finite number >= 0, got {min_size!r}")
 
     windows = _windows(result)
     by_window: Dict[int, Tuple[int, object, List[int]]] = {}
@@ -267,6 +293,8 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
                 (x0, y0, x1, y1) = result.clusters[k].outer.bbox
                 if min(x1 - x0, y1 - y0) < min_size:
                     small.add(k)
+                    if small_to_loose:
+                        continue   # `island-to-loose` says it
                     result.warnings.append(topo.Diagnostic(
                         "island-not-tabbed", f"island of {name} under {min_size:g} mm, no tabs: it falls",
                         points=[result.clusters[k].outer.centroid]))
@@ -287,6 +315,10 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
                 result.warnings.append(topo.Diagnostic(
                     "island-not-tabbed", f"island of {name}: no tab joins it to the part, it falls",
                     points=[result.clusters[k].outer.centroid]))
+        if small_to_loose:
+            for k in sorted(small):
+                _to_loose(result, h, k)
+                gone.add(k)
         if not links:
             continue
 

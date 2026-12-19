@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`33` modules · `149` module-level functions · `26` classes · `5988` lines of code.
+`33` modules · `150` module-level functions · `26` classes · `6020` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -20,7 +20,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 
 | name | kind | location | what |
 |---|---|---|---|
-| `add_tabs` | func | `snapbend/flat/tabs.py:203` | Tabs between every island and its window (MAP.md D93): an island is a |
+| `add_tabs` | func | `snapbend/flat/tabs.py:222` | Tabs between every island and its window (MAP.md D93): an island is a |
 | `_apart` | func | `snapbend/flat/clearance.py:92` | Distance between two boxes (0 when they overlap). |
 | `_arc_point` | func | `snapbend/rules/read_section.py:131` |  |
 | `_assign_to_part` | func | `snapbend/flat/detect.py:898` | Scrive `ce` nel cluster che la contiene; False se nessuno la contiene: |
@@ -75,7 +75,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_dist` | func | `snapbend/rules/read_section.py:123` |  |
 | `_distance` | func | `snapbend/flat/tabs.py:113` |  |
 | `DrawnSection` | class | `snapbend/drawing/sections.py:31` | Una sezione di lamiera trovata nella tavola. |
-| `_drop_clusters` | func | `snapbend/flat/tabs.py:189` | Removes the clusters in `gone` and renumbers every `cluster_ref`. |
+| `_drop_clusters` | func | `snapbend/flat/tabs.py:208` | Removes the clusters in `gone` and renumbers every `cluster_ref`. |
 | `_Edge` | class | `snapbend/rules/read_section.py:146` |  |
 | `_edge_end` | func | `snapbend/model/section.py:408` |  |
 | `_edge_start` | func | `snapbend/model/section.py:400` |  |
@@ -123,7 +123,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_longest` | func | `snapbend/flat/clearance.py:99` |  |
 | `_mark_invalid_inners` | func | `snapbend/flat/detect.py:205` | Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura: |
 | `_measure` | func | `snapbend/flat/clearance.py:104` |  |
-| `_merge` | func | `snapbend/flat/tabs.py:170` | Island `island` becomes material of `host`: its inners, overlay, loose |
+| `_merge` | func | `snapbend/flat/tabs.py:189` | Island `island` becomes material of `host`: its inners, overlay, loose |
 | `_merge_engrave_copies` | func | `snapbend/flat/detect.py:300` | Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno |
 | `_meta_lines` | func | `snapbend/io/dxf.py:322` |  |
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
@@ -177,6 +177,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `tipo_cliente_coerente` | func | `snapbend/rules/deduction.py:428` | Controlla che una calibrazione mantenga la promessa del suo |
 | `to_dxf` | func | `snapbend/io/dxf.py:54` | Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti |
 | `to_json` | func | `snapbend/io/dxf.py:89` | Scrive su file il JSON del pezzo, dallo stesso Result in memoria che |
+| `_to_loose` | func | `snapbend/flat/tabs.py:170` | Island `island` is not a part: its outer, its inners and the closed |
 | `to_topo_result` | func | `snapbend/io/dxf.py:26` | Traduce `flat` in un Result passando da topo.load_geometry() + |
 | `_track_length` | func | `snapbend/flat/detect.py:90` | Lunghezza di una spezzata: somma delle corde. |
 | `trim_bending_lines` | func | `snapbend/flat/trim.py:91` | Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure |
@@ -420,7 +421,7 @@ _snapbend/flat/roles.py_
 
 - `is_structural(role) -> bool` — L71 — Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/
 
-#### `snapbend/flat/tabs.py` — 310 lines
+#### `snapbend/flat/tabs.py` — 342 lines
 
 _snapbend/flat/tabs.py_
 
@@ -434,9 +435,10 @@ _snapbend/flat/tabs.py_
 - `_place(facing: Facing, boundary, at, width: float, placed: List[Link], warnings: list, name: str, skip: set=frozenset()) -> None` — L117 — One tab from `boundary` at `at`, to the nearest other boundary of
 - `_points_by_window(facings: Dict[int, Facing], points: Sequence, width: float) -> Tuple[Dict[int, list], list]` — L137 — ({id(window): [(boundary, point)]}, unused): each caller's point goes to
 - `_connected(links: List[Link], owner: Dict[int, int], root: int) -> set` — L154 — The clusters joined to `root` by a chain of `links`; `owner` maps each
-- `_merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None` — L170 — Island `island` becomes material of `host`: its inners, overlay, loose
-- `_drop_clusters(result: topo.Result, gone: set) -> None` — L189 — Removes the clusters in `gone` and renumbers every `cluster_ref`.
-- `add_tabs(result: topo.Result, width: float=2.0, count: int=4, min_size: Optional[float]=None, points: Optional[Sequence[Tuple[float, float]]]=None) -> topo.Result` — L203 — Tabs between every island and its window (MAP.md D93): an island is a
+- `_to_loose(result: topo.Result, host: int, island: int) -> None` — L170 — Island `island` is not a part: its outer, its inners and the closed
+- `_merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None` — L189 — Island `island` becomes material of `host`: its inners, overlay, loose
+- `_drop_clusters(result: topo.Result, gone: set) -> None` — L208 — Removes the clusters in `gone` and renumbers every `cluster_ref`.
+- `add_tabs(result: topo.Result, width: float=2.0, count: int=4, min_size: float=1.0, points: Optional[Sequence[Tuple[float, float]]]=None, small_to_loose: bool=False) -> topo.Result` — L222 — Tabs between every island and its window (MAP.md D93): an island is a
 
 #### `snapbend/flat/thresholds.py` — 29 lines
 
