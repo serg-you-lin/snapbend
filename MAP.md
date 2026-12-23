@@ -2260,6 +2260,9 @@ read stays open in `TODO.md`.
   exact inverse of lengthening. Claude's choice: only straight edges
   perpendicular to the line may be in the strip; a hole, a corner, an arc or a
   slanted edge there is refused with its position, and the part is untouched.
+  "Perpendicular" is within 0.01 mm over the strip, and a bend stroke is on the
+  line within 0.01 mm: a turned part in a DXF rounded to 3-4 decimals never has
+  them exact (measured: at 1e-6 mm it was refused at 17, 45 and 133 degrees).
 - A bend whose K is not known has `k=None`, not 0: a 0 would make the new K and
   the warning look true. It still warns when ΔK alone is wider than 0.5: the
   new K is then out of range from any starting K, never a false alarm

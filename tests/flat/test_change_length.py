@@ -130,5 +130,32 @@ class TestShorter(unittest.TestCase):
                 self.assertEqual(part.clusters[0].outer.bbox, (0.0, 0.0, 300.0, 200.0))
 
 
+class TestAnyDirection(unittest.TestCase):
+
+    def test_turned_parts_with_rounded_coordinates(self):
+        for decimals in (3, 4, 9):
+            for angle in range(0, 360, 17):
+                c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+                at = lambda x, y: (round(x * c - y * s, decimals), round(x * s + y * c, decimals))
+                for by in (5.0, -5.0):
+                    with self.subTest(decimals=decimals, angle=angle, by=by):
+                        # one bend drawn as two collinear strokes
+                        segs = topo.geometry.polygon([at(0, 0), at(300, 0), at(300, 200), at(0, 200)])
+                        segs += [LineSeg(start=at(0, 100), end=at(120, 100)),
+                                 LineSeg(start=at(180, 100), end=at(300, 100)),
+                                 CircleSeg(center=at(150, 150), radius=10)]
+                        part = detect_flat(topo.load_segments(segs), "all")
+                        change_length(part, at(0, 100), at(300, 100), by)
+                        outer = part.clusters[0].outer
+                        self.assertAlmostEqual(outer.area / 300, 200 + by, delta=0.01)
+                        self.assertLess(math.dist(_one(part, "holes").center, at(150, 150 + by)), 0.01)
+                        for bend in part.clusters[0].features("bending_lines"):
+                            for p in (bend.start, bend.end):
+                                self.assertAlmostEqual(-p[0] * s + p[1] * c, 100 + by / 2, delta=0.01)
+                        chain = outer.segments
+                        for a, b in zip(chain, chain[1:] + chain[:1]):
+                            self.assertLess(math.dist(a.endpoints()[1], b.endpoints()[0]), 1e-6)
+
+
 if __name__ == "__main__":
     unittest.main()

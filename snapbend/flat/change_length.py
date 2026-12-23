@@ -21,6 +21,8 @@ import topo
 
 _ON_LINE = 1e-6    # mm — a point closer to the line is on it
 _JOIN = 1e-6       # mm — two piece ends closer than this are one point
+_ROUNDING = 0.01   # mm — drift a drawing with rounded coordinates may show: an
+                   # edge still perpendicular, a bend stroke still on the line
 
 Point = Tuple[float, float]
 
@@ -76,8 +78,8 @@ def _samples(seg) -> List[Point]:
     return [seg.point_at(t0 + (t1 - t0) * f) for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
 
 
-def _on_line(seg, line: _Line) -> bool:
-    return all(abs(line.side(p)) <= _ON_LINE for p in _samples(seg))
+def _on_line(seg, line: _Line, tolerance: float = _ON_LINE) -> bool:
+    return all(abs(line.side(p)) <= tolerance for p in _samples(seg))
 
 
 def _piece_side(seg, line: _Line) -> int:
@@ -120,11 +122,14 @@ def _bridge(at: Point, line: _Line, outward: bool):
 
 
 def _is_across(seg, line: _Line) -> bool:
-    """A straight segment perpendicular to the line."""
+    """A straight segment perpendicular to the line: over the width of the
+    strip it drifts sideways by `_ROUNDING` at most."""
     if not isinstance(seg, topo.primitives.LineSeg):
         return False
     a, b = seg.endpoints()
-    return abs((b[0] - a[0]) * line.u[0] + (b[1] - a[1]) * line.u[1]) <= _ON_LINE
+    along = abs((b[0] - a[0]) * line.u[0] + (b[1] - a[1]) * line.u[1])
+    deep = abs(line.side(b) - line.side(a))
+    return deep > _ON_LINE and along <= deep and along * min(1.0, 2 * line.half / deep) <= _ROUNDING
 
 
 def _in_strip(seg, line: _Line, strip: list) -> bool:
@@ -142,7 +147,7 @@ def _folds(a, b, line: _Line) -> bool:
         if not isinstance(seg, topo.primitives.LineSeg):
             return False
         p, q = seg.endpoints()
-        if abs(line.side(p) - line.side(q)) > _ON_LINE:
+        if abs(line.side(p) - line.side(q)) > _ROUNDING:
             return False
         along.append((q[0] - p[0]) * line.u[0] + (q[1] - p[1]) * line.u[1])
     return along[0] * along[1] < 0
@@ -162,8 +167,10 @@ def _shorten_chain(segments: list, styles: list, line: _Line, strip: list,
         if _is_across(seg, line):
             a, b = (line.move_point(p) for p in seg.endpoints())
             if math.dist(a, b) <= _JOIN:
-                gaps.append((len(out), seg))
+                gaps.append((len(out) - 1, len(out), seg))
                 continue
+            if math.dist(a, b) <= _ROUNDING < math.dist(*seg.endpoints()):
+                gaps.append((len(out) - 1, len(out) + 1, seg))   # gone but for the rounding
             seg = topo.primitives.LineSeg(start=a, end=b)
         elif _in_strip(seg, line, strip):
             _refuse(seg.point_at(sum(seg.t_range) / 2), line)
@@ -171,10 +178,11 @@ def _shorten_chain(segments: list, styles: list, line: _Line, strip: list,
             seg = seg.translated(*line.v)
         out.append(seg)
         out_styles.append(styles[k] if k < len(styles) else None)
-    for k, seg in gaps:
+    for before, after, seg in gaps:
         if not out:
             _refuse(seg.endpoints()[0], line)
-        if (closed or 0 < k < len(out)) and _folds(out[k - 1], out[k % len(out)], line):
+        if ((closed or (before >= 0 and after < len(out)))
+                and _folds(out[before], out[after % len(out)], line)):
             _refuse(seg.endpoints()[0], line)
     if any(s is None for s in out_styles):
         out_styles = []
@@ -252,8 +260,8 @@ def _stretch_item(item, line: _Line, region: list):
     segments = getattr(item, "segments", None)
     closed = isinstance(item, topo.model.ClosedCurve)
     ends = [getattr(item, "start", None), getattr(item, "end", None)]
-    if not closed and (all(_on_line(s, line) for s in segments) if segments else
-                       None not in ends and all(abs(line.side(p)) <= _ON_LINE for p in ends)):
+    if not closed and (all(_on_line(s, line, _ROUNDING) for s in segments) if segments else
+                       None not in ends and all(abs(line.side(p)) <= _ROUNDING for p in ends)):
         return _shift_curve(item, line, 0.5, **_point_fields(item, line, 0.5))
     if not segments:
         if line.half and None not in ends:
@@ -325,7 +333,8 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
     Longer: where a curve crossed the line a straight bridge perpendicular to
     it joins the two sides. Shorter: a strip `|by|` wide centred on the line
     is removed, the exact inverse. Only straight edges perpendicular to the
-    line may be in the strip: a hole, a corner, an arc, a slanted edge there
+    line (within 0.01 mm over the strip, for drawings with rounded
+    coordinates) may be in the strip: a hole, a corner, an arc, a slanted edge there
     has no right answer and is refused.
 
     An open curve lying on the line (a bend line, `BendingLine.start/end/

@@ -852,7 +852,8 @@ bend, reading each next bend from the result. `snapbend.bend_stretch` gives
 
 With `by < 0` a strip `|by|` wide, centred on the line, is removed and the
 left side closes the gap: the exact inverse of lengthening. Only straight
-edges perpendicular to the line may be in the strip; a hole, a corner, an arc
+edges perpendicular to the line (within 0.01 mm over the strip, for drawings
+with rounded coordinates) may be in the strip; a hole, a corner, an arc
 or a slanted edge there is refused, and `result` is left untouched.
 
 **Mutates** `result`: every cluster's outer and inners (inners re-linked to
