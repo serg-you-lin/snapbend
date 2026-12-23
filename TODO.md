@@ -149,6 +149,35 @@ set in the CAM. So the 2 mm is not explained by the die choice, at least not as
 the CAM models it. For two 90° bends at 6 mm, 2 mm is ΔK = 2 / (6·π) ≈ 0.106
 per bend: reachable by K (D98) only if the CAM's K is below ~0.39.
 
+The part of `sb_sviluppo_vs_cava/` (23 Dec 2026, measured on the five flat
+DXFs): three bends, 20° + 90° + 90° (the last drawn as two collinear
+strokes); dies EV4/EV5/EV6/EV7/EV30 → R 2 / 2.667 / 3.333 / 5.07 / 6.14 at
+the 90° bends, K 0.25 / 0.299 / 0.338 / 0.418 / 0.464, flat 240.199 /
+240.672 / 240.911 / 240.996 / 241.243. The `BEND` texts are consistent with
+the usual formula: BD = 2(R+t)·tan(θ/2) − θ(R+K·t) gives 10.237 and 1.539 for
+EV7 (texts 10.232, 1.539). Shop story (Federico): EV30 first, a flange shorter
+than half the die, part redone on EV7, the operator asks +2 mm. Measured:
+EV7 is 0.247 mm *shorter* than EV30, not the 1.3 mm Federico recalls
+(source of the 1.3 not found). +2 mm on EV7 spread with one ΔK = 0.0955
+(the K increment of the `_stretched` outputs in `sb_stretch/`): the 90°
+bends go to K 0.5135, past 0.5, so `bend_stretch` warns; the most K can
+give within 0.5 is ≈ 1.9 mm. K = 0 does not give the profile's dimensions:
+it gives the shortest flat (EV7, a 90° bend: BD 14.18 instead of 10.23).
+
+Why the flat grows with the die here: per 90° bend, EV4 → EV30, R 2 → 6.14
+alone adds +1.78 mm of deduction (shorter flat), K 0.25 → 0.464 alone takes
+off 2.02 mm; net −0.24 mm, longer flat. With K fixed a wider die gives a
+shorter flat, as Federico expects; the opposite comes from the CAM raising K
+with R. Federico: "dipende dal punzone". Measured: the CAM's R is V/6 for
+EV4/EV5/EV6 (2, 2.667, 3.333) but not for EV7 (5.07, V/6 = 4) nor EV30
+(6.14, V/6 = 5). Federico: on those he used a punch with a larger radius,
+which made the flat longer ("è per forza quello"); the punch is not in the
+DXFs (the `.fx`/`.bnc` may name it). snapbend takes R from V only and knows
+no punch. Usual air-bending rule, not checked on these files: when the
+punch radius is above the natural one, the part takes the punch's. A
+candidate input for the deduction (who passes it: a D##). Federico's own EV30 parts were cut at 239.6, 1.64
+mm shorter than this folder's EV30 (241.243): other inputs or another program.
+
 - [ ] **Explain it.** Compare with snapbend's deduction for the same
   thickness, angles and dies (inner radius from V; DIN 6935 / measured rows)
   and with the `R`/`K` the software writes in the `BEND` texts of each flat
