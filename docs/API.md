@@ -1,6 +1,6 @@
 # API — una scheda per ogni nome pubblico di `snapbend`
 
-Copre ogni nome in `snapbend.__all__` (24 nomi), più `snapbend.flat` in
+Copre ogni nome in `snapbend.__all__` (26 nomi), più `snapbend.flat` in
 fondo (richiede topo, non è in `__all__`). Non ripete il *perché*
 (quello è `MAP.md`) né il flusso generale (quello è
 `docs/ARCHITECTURE.md`) — qui solo: cosa prende, cosa ritorna, cosa
@@ -247,6 +247,42 @@ MATERIAL_K_FACTORS: dict[str, float]
 
 Costante, punto di partenza per `estimate_k_factor` — stessa nota:
 orfana dal percorso di default di `snapbend` (D45), resta pubblica.
+
+### `bend_stretch`, `BendStretch`
+
+```python
+bend_stretch(angles_deg: Sequence[float], thickness: float, *,
+             total: float | None = None,
+             delta_k: Sequence[float] | None = None,
+             k: Sequence[float] | None = None) -> list[BendStretch]
+
+@dataclass(frozen=True)
+class BendStretch:
+    angle_deg: float
+    by:        float      # mm the bend adds
+    delta_k:   float      # K increment that gives it
+    new_k:     float | None   # k + delta_k, None without k
+```
+
+How much each bend opens when its K is raised (MAP.md D98):
+`by = angle_rad * thickness * delta_k`. `delta_k` gives one increment per
+bend, each on its own; `total` alone is spread with the same ΔK on every
+bend (`ΔK = total / (t * Σ angle_rad)`, so a 90° bend takes twice a 45°
+one). `k` is the current K of each bend (the `K` of a press-brake text):
+then `new_k = k + delta_k`, and a `UserWarning` for every bend whose new K
+leaves [0, 0.5] (without `k`: whose ΔK alone is wider than that range) — the
+numbers are still returned. Pure math: moving the geometry is
+`snapbend.flat.stretch`.
+**Raises** `ValueError` if not exactly one of `total` / `delta_k`, if
+`thickness <= 0`, an angle outside (0, 180], no angle, or `delta_k` / `k`
+not one per angle.
+
+```python
+from snapbend import bend_stretch
+rows = bend_stretch([90, 90], thickness=0.8, total=2.0)   # 1 mm each, same ΔK
+rows = bend_stretch([90, 90], thickness=6.0, delta_k=[0.1, 0.0], k=[0.40, 0.42])
+rows[0].new_k   # 0.50; bend 2 untouched
+```
 
 ---
 
@@ -791,6 +827,43 @@ rigid boundary with itself, a boundary squeezed from two sides.
 ```python
 result = detect_flat(doc, "holes")
 widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
+```
+
+### `stretch`
+
+```python
+snapbend.flat.stretch(result, start: tuple[float, float], end: tuple[float, float],
+                      by: float) -> Result
+```
+
+The part stretched by `by` mm across the infinite line through `start` →
+`end` (D98): everything on the left of the line (looking from `start` to
+`end`) moves rigidly by `by` along the left normal; where a curve crosses
+the line a straight bridge perpendicular to it joins the two sides (a slot
+across the line gets `by` longer). A curve lying on the line stays, except an
+open one — a bend line, `BendingLine.start/end/dashes` included — which
+moves by `by / 2`, the middle of the bend zone. A hole or a text wholly
+beyond the line moves whole and keeps its shape and its distance from the
+bend. Every topo primitive (cuts by `topo.geometry.cut_by`). Swap
+`start`/`end` to move the other side; for several bends call it once per
+bend, reading each next bend from the result. `snapbend.bend_stretch` gives
+`by` from each bend's K.
+
+**Mutates** `result`: every cluster's outer and inners (inners re-linked to
+the new parents), the overlay items, `result.loose`, `result.texts`
+(position and drawn geometry; `measures` are not moved). A `Hole` crossed by
+the line keeps its `diameter`, no longer true.
+**Raises** `ValueError` if `by` is not a finite number > 0 (shortening is not
+done) or `start` and `end` are the same point.
+
+```python
+from snapbend import bend_stretch
+from snapbend.flat import detect_flat, stretch
+
+result = detect_flat(doc, "all")
+(bend,) = result.clusters[0].features("bending_lines")
+(row,) = bend_stretch([90], thickness=2.0, total=1.5)
+stretch(result, bend.start, bend.end, row.by)
 ```
 
 ### `add_tabs`

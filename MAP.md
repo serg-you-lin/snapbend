@@ -2199,3 +2199,40 @@ adds (D45) with the inverse of the neutral-fibre formula,
 `facet_bend_radius` or the V opening; `rule="misurato"`, `k_factor=None`.
 `BentProfile` honouring `Bend.k_factor` is still to be done
 in S11 (`TODO.md`).
+
+### D98 — stretch of a flat pattern: one geometric cut-and-shift, K per bend (Federico, 23 Dec 2026)
+"Lo stratch" (TODO.md S11) is a stretch: lengthen a flat pattern by a target
+amount. Federico: one stretch function; which lines and how much is the
+caller's (a script passes the bend lines); reading K/BD out of a press-brake
+DXF and choosing the target is not a snapbend API.
+
+Decided, two public names:
+
+- `snapbend.flat.stretch(result, start, end, by)` — geometry only. The
+  infinite line through `start`→`end` cuts the part; everything on its left
+  moves rigidly by `by` mm along the left normal; where a curve crosses the
+  line a straight bridge joins the two sides. A bending line lying on the
+  line moves by `by / 2`: it marks the middle of the bend zone, where the
+  material is added. Flanges stay rigid, so a hole keeps its distance from
+  its bend. The shop script does not do this: it spreads each bend's
+  increment over the following flange (`trasforma_y`), moving a hole in the
+  middle of a flange by half the increment. Built on topo's public
+  `geometry.cut_by` and `translated`; the cut-and-shift is a geometric
+  construction, so it is also asked to topo (`## Richieste a topo`).
+  `by > 0` only: shortening removes material and is refused until a real
+  case asks for it.
+- `snapbend.bend_stretch(angles_deg, thickness, *, total=None, delta_k=None)`
+  — pure math, `by = angle_rad * t * delta_k` per bend. Each K stands on its
+  own (Federico): `delta_k` gives one ΔK per bend. A `total` alone is spread
+  with the same ΔK on every bend (by in proportion to the angle), as the shop
+  script does. Federico did not know between "same ΔK" and "same mm per
+  line" ("non lo so"): chosen here because it is the shop's practice; reopen
+  this D## to change it.
+- A warning, not a silent number (Federico: "non si può fare così a cazzo,
+  bisogna sparare un warning"): given the current K of each bend (`k=`),
+  `bend_stretch` warns for every new K outside [0, 0.5]; without `k`, when
+  ΔK alone is wider than that range. K is the usual fraction of t — checked
+  on the press-brake text R1.409 K0.496: 2(R+t) − π/2·(R+K·t) = 1.582, its
+  BD. The shop script never checks it: on its 0.8 mm test part, K 0.496,
+  any stretch above ~0.005 mm per bend takes K past 0.5. A plain
+  `UserWarning`, as `part_fields` does; the numbers are still returned.

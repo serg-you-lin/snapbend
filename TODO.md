@@ -19,8 +19,16 @@ when done, together with the item in its section.
   beside `width`.
 - [ ] **S10 — Boxes, bends on more axes** (section "Parcheggiato — Fase
   4/5"), with corner notches/reliefs on the S8 mechanism.
-- [ ] **S11 — K-factor from scripts** (section "K-factor da script"):
-  what Federico called "lo stratch" is not clear yet — ask him first.
+- [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
+  pattern"): D98 done (`snapbend.flat.stretch`, `snapbend.bend_stretch`,
+  0.21.0); left: the consumer script on the real file, then the K items of
+  "K-factor da script".
+- [ ] **13 golden tests fail in `tests/flat/test_golden_process.py`**
+  (23 Dec 2026, topo 1.1.1 installed): the same 13 on the 0.20.0 commit, so
+  not D98 — e.g. `senza_linea_piega__005` area 3941.94 vs golden 4400. Find
+  the cause before anything else touches `detect_flat`; never regenerate.
+- [ ] **S12 — Flat length vs die width** (section of the same name): explain
+  the press-brake numbers, answer for the operator.
 
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
@@ -28,7 +36,9 @@ when done, together with the item in its section.
   sciolte, non quello di `result.texts`: oggi snapbend non chiama `anchor_texts`,
   da rivedere se lo farà. Non riguarda le linguette (`add_tabs` sposta già anche i testi).
 - [ ] **Linguette su un file reale.** Provate solo su pezzi costruiti (D93–D95):
-  la prova vera si fa in una sessione di smoother, che le usa.
+  la prova vera si fa in una sessione di smoother, che le usa. Real case
+  (Federico, 23 Dec 2026): a text inside a frame, whose letter counters (the
+  9s and 0s) become islands that fall out without tabs.
 
 ## JSON dei pezzi generati (MAP.md D82, D83, D96)
 
@@ -52,8 +62,6 @@ extension, not separate APIs ("dico io, non lo so"): to decide in S8.
 
 ## K-factor da script (Federico, 19 Dec 2026)
 
-- [ ] **Ask Federico what "lo stratch" is** (a script? a "stretch"?) before
-  anything else.
 - [ ] **One K concept for every bend (MAP.md D97).** Today `Bend(k_factor=...)`
   inside `BentProfile` is silently ignored: `Calibration.deduction_detail` takes
   no K, while faceted `Cone`/`Cylinder` honour `facet_k_factor` with
@@ -70,6 +78,91 @@ extension, not separate APIs ("dico io, non lo so"): to decide in S8.
 - [ ] **Derive K from a measurement** (e.g. a measured flat length). Nothing in
   `docs/INDEX.md` does it today: a measured row (`_measured_row`) gives the
   deduction directly (`external_to_centerline_deduction`), no K comes out.
+- [ ] **Reverse engineering of a flat pattern** (Federico, 23 Dec 2026): given
+  a flat (its bend lines, passed by the caller) and the shape of the profile
+  it bends into (a `Section` / `read_section` / external flanges), snapbend
+  gives each bend's deduction and K — the inverse of
+  `BentProfile.develop()`. Pieces already there: the flange lengths between
+  bend lines on the flat, the profile's flanges, `bend_allowance_from_deduction`
+  (deduction → allowance), `external_to_centerline_deduction`. Missing: the
+  function that pairs flat flanges with profile flanges and returns one row
+  per bend (deduction, K, warning outside [0, 0.5] as D98). Same item as the
+  one above, from the geometry instead of a number.
+- **Rule for every K/stretch API (Federico, 23 Dec 2026)**: snapbend never
+  reads a layer or a press-brake text. Bend lines, angles, current K come
+  from the caller (who may read layer `Bend` and the `BEND ... K BD` texts
+  in its own script, as `_debug/2026-12-23_snapbend_stretch/stretch_examples.py`
+  does).
+
+## Stretch of a flat pattern (Federico, 23 Dec 2026)
+
+"Lo stratch" (K-factor item above) is a stretch: lengthen a flat pattern by
+a target amount, spread over its bend lines. The material is in a folder
+outside the repo (`sb_stretch/`).
+
+What the shop script `sb_stretch/stratch_2.py` does: reads `THICKNESS=` and
+the `BEND ... A R K BD` texts on layer `Bend`; groups collinear bend lines;
+raises every K by the same `delta_k = target / (t * sum(angles in rad))`;
+shifts the geometry beyond each bend by `angle * t * delta_k`; rewrites K and
+BD in the texts. Only bend lines parallel to X, stretch only in Y.
+
+- [x] **snapbend stretches on its own** — MAP.md D98: `snapbend.flat.stretch`
+  (cut-and-shift across any line, a bend line moves by half) and
+  `snapbend.bend_stretch` (per-bend length from ΔK; a total spread with one
+  ΔK). Works on a `Result`; a generated `FlatGeometry` goes through
+  `.to_topo_result()`.
+- [ ] **The consumer script** rebuilds `stratch_2.py` on top of D98: reads
+  `THICKNESS=` and the `BEND ... A R K BD` texts, calls `bend_stretch` and
+  `stretch` per bend line, rewrites K and BD. The shop script holds client
+  paths and part codes: rewrite, never copy; it stays outside git.
+- [ ] **Shortening** (`by < 0`) is refused: it removes a strip of material,
+  and a hole in the strip has no right answer. Only when a real case asks.
+- [ ] **A `Hole` crossed by the line** keeps its `diameter`, no longer true
+  (it is bridged into a slot). Decide what it becomes when a real case has
+  one.
+- [ ] **Two flavours**: stretch spread over the bend lines (the script) and
+  stretch of a plain length, no bend involved. Test for both: the 0.8 mm
+  part with two 90° bends Federico named in `sb_stretch/` (file name not
+  written here: it carries a part code).
+- [ ] **Which output is right is not known.** `sb_stretch/output_dello_script/`
+  holds outputs of the same 6 mm part: `_stratched` is 13 mm taller in Y
+  with K unchanged; `_stretched`, `_2mm` and `.dxf_2mm` are 7.8 mm wider in
+  X (and `_stretched` 2 mm taller in Y) with K raised by 0.0955. Ask Federico
+  before taking any as a reference.
+
+## Flat length vs die width (Federico, 23 Dec 2026)
+
+`sb_sviluppo_vs_cava/` (folder outside the repo): one part (6 mm St37, bends
+160°, 90°, 90°) developed by the press-brake software with five dies (`.bnc`
+program, `.fx`, flat `.dxf`). The operator expected a narrower die to give a
+longer flat; it does the opposite. Measured from the `.bnc`
+(`Biegeverkuerzung`, flat Y size in `BIEGETEILSTAMM`):
+
+| die V | BD 160° | BD 90° | flat Y |
+|------:|--------:|-------:|-------:|
+| 12 | 1.801 | 10.500 | 240.20 |
+| 16 | 1.682 | 10.323 | 240.67 |
+| 20 | 1.606 | 10.241 | 240.91 |
+| 24 | 1.539 | 10.232 | 241.00 |
+| 30 | 1.239 | 10.259 | 241.24 |
+
+The flat grows steadily with the die, 1.04 mm from V12 to V30; only the 90°
+deduction turns back up at V30. The cause is not known.
+
+Shop fact (Federico, 23 Dec 2026): a series of 6 mm plates had to be
+lengthened by 2 mm because the flat did not come out right, whatever die was
+set in the CAM. So the 2 mm is not explained by the die choice, at least not as
+the CAM models it. For two 90° bends at 6 mm, 2 mm is ΔK = 2 / (6·π) ≈ 0.106
+per bend: reachable by K (D98) only if the CAM's K is below ~0.39.
+
+- [ ] **Explain it.** Compare with snapbend's deduction for the same
+  thickness, angles and dies (inner radius from V; DIN 6935 / measured rows)
+  and with the `R`/`K` the software writes in the `BEND` texts of each flat
+  DXF. V12 and V16 are 2–2.7 times the thickness, far below the usual ~8t:
+  check whether the software extrapolates there. The `.fx` is a zip
+  (`Data/BendTech` is binary, may hold the radius/K table).
+- [ ] **Answer for the operator**: one paragraph with the numbers, in the
+  `_debug` report of the session that closes this.
 
 ## Narrow gaps between cuts (MAP.md D92)
 
@@ -107,6 +200,17 @@ extension, not separate APIs ("dico io, non lo so"): to decide in S8.
   which measures each moved curve with itself every round. Test case: the
   `_hourglass` of `tests/flat/test_clearance.py` with the triple point put
   back (see its docstring).
+
+- [ ] **Cut-and-shift across a line.** The ring (or open chain) cut along
+  an infinite line, the pieces on one side translated by a vector, a
+  straight bridge at each crossing so the ring stays closed. Why: a
+  geometric construction with geometric parameters only (a line, a
+  distance), true without sheet metal (topo D134/D142 pattern: topo the
+  construction, the caller where and how much). Who uses it:
+  `snapbend.flat.stretch` (D98), which builds it today on `cut_by` +
+  `translated` (`_stretch_chain`). Test case: `tests/flat/test_stretch.py`,
+  a 300x200 rectangle cut at y=100, shifted by (0, 2) → bbox
+  (0, 0, 300, 202), area 60600; a 20x10 slot across the line → 20x12.
 
 ## Richieste dai consumer (MAP.md D71)
 
