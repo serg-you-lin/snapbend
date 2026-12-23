@@ -20,7 +20,7 @@ from .part_fields import part_fields
 from .trim import DashPattern, DashRule, clip_bending_lines, trim_bending_lines
 from .clearance import widen_gaps
 from .tabs import add_tabs
-from .stretch import stretch
+from .change_length import change_length
 from .model import (
     Hole, BendingLine, Engraving, ClassifiedEntity,
     HOLE_TYPE_PLAIN, HOLE_TYPE_COUNTERSINK, HOLE_TYPE_THREADED,
@@ -32,7 +32,7 @@ __all__ = [
     "LAYER_ENGRAVE", "LAYER_MARKING", "LAYER_INVALID", "ROLE_STYLES", "LAYERS", "is_structural",
     "HOLE_DIAMETER_THRESHOLD",
     "detect_flat", "describe_features", "ALL_FEATURES", "part_fields",
-    "DashPattern", "DashRule", "clip_bending_lines", "trim_bending_lines", "widen_gaps", "add_tabs", "stretch",
+    "DashPattern", "DashRule", "clip_bending_lines", "trim_bending_lines", "widen_gaps", "add_tabs", "change_length",
     "Hole", "BendingLine", "Engraving", "ClassifiedEntity",
     "HOLE_TYPE_PLAIN", "HOLE_TYPE_COUNTERSINK", "HOLE_TYPE_THREADED",
 ]

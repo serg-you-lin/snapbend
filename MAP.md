@@ -2253,3 +2253,22 @@ which must not be in git, and they are not what these files test. Same for
 with the same logos. Only the lines inside the block definition are removed,
 every other byte is as before; no golden moved. How a title block should be
 read stays open in `TODO.md`.
+
+### D100 — reopening D98: `change_length`, longer and shorter; an unknown K is `None` (Federico, 23 Dec 2026)
+- `snapbend.flat.stretch` is now `snapbend.flat.change_length`, because it also
+  shortens (`by < 0`). A strip `|by|` wide centred on the line is removed: the
+  exact inverse of lengthening. Claude's choice: only straight edges
+  perpendicular to the line may be in the strip; a hole, a corner, an arc or a
+  slanted edge there is refused with its position, and the part is untouched.
+- A bend whose K is not known has `k=None`, not 0: a 0 would make the new K and
+  the warning look true. It still warns when ΔK alone is wider than 0.5: the
+  new K is then out of range from any starting K, never a false alarm
+  (Federico agreed). Below that it is silent.
+- The warning stays at [0, 0.5]. That number was Claude's in D98, not
+  Federico's; he asked for 1, then for 0.5 if the domain says so. It does: K is
+  the place of the neutral fibre, which goes from the middle towards the inner
+  face. Past 0.5 K is a correction: the numbers are returned, with a warning.
+- Roles as in D98: snapbend changes one bend line or spreads over all; where K
+  comes from and how much is the caller's. The length of the part itself (a
+  profile to 2000, 3000, 4000 mm) is `change_length` on a line the caller
+  chooses, no K. The cut-and-shift will move to topo when topo releases it.

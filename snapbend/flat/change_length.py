@@ -1,9 +1,10 @@
 """
-snapbend/flat/stretch.py
-------------------------
-Stretch of a flat pattern along a line (MAP.md D98): the part is cut along
-the line, everything on its left moves rigidly away from it, and where a
-curve crossed the line a straight bridge joins the two sides. The cuts are
+snapbend/flat/change_length.py
+------------------------------
+A flat pattern made longer or shorter across a line (MAP.md D98, D100): the
+part is cut along the line and everything on its left moves rigidly. Longer:
+where a curve crossed the line a straight bridge joins the two sides. Shorter:
+a strip centred on the line is removed. The cuts are
 topo's (`topo.geometry.cut_by`, `translated`); here is the meaning: a bend
 line on the line marks the middle of the bend zone and moves by half, the
 flanges stay rigid. Which lines and by how much is the caller's
@@ -34,6 +35,7 @@ class _Line:
         self.u = (dx / length, dy / length)
         self.n = (-self.u[1], self.u[0])
         self.v = (self.n[0] * by, self.n[1] * by)
+        self.half = max(0.0, -by) / 2    # half the strip removed, 0 when longer
 
     def side(self, p: Point) -> float:
         """Signed distance of `p` from the line, > 0 on the left (moved)."""
@@ -47,12 +49,26 @@ class _Line:
                    (x + reach * (nx - ux), y + reach * (ny - uy))]
         return topo.geometry.polygon(corners)
 
+    def strip(self, reach: float) -> list:
+        """The strip to remove as a ring, short of its borders by `_ON_LINE`."""
+        (x, y), (ux, uy), (nx, ny) = self.start, self.u, self.n
+        h = self.half - _ON_LINE
+        return topo.geometry.polygon([
+            (x - reach * ux - h * nx, y - reach * uy - h * ny),
+            (x + reach * ux - h * nx, y + reach * uy - h * ny),
+            (x + reach * ux + h * nx, y + reach * uy + h * ny),
+            (x - reach * ux + h * nx, y - reach * uy + h * ny)])
+
     def move(self, p: Point, share: float = 1.0) -> Point:
         return (p[0] + share * self.v[0], p[1] + share * self.v[1])
 
     def move_point(self, p: Point) -> Point:
-        """A point beyond the line moves, one on it or behind stays."""
-        return self.move(p) if self.side(p) > _ON_LINE else tuple(p)
+        """A point beyond the line moves, one on it or behind stays; one in
+        the strip to remove goes to the seam."""
+        d = self.side(p)
+        if self.half and abs(d) < self.half:
+            return (p[0] - (d + self.half) * self.n[0], p[1] - (d + self.half) * self.n[1])
+        return self.move(p) if d > _ON_LINE else tuple(p)
 
 
 def _samples(seg) -> List[Point]:
@@ -79,7 +95,7 @@ def _ordered(seg, pieces: list) -> list:
         tail = out[-1].endpoints()[1]
         k = next((i for i, p in enumerate(left) if math.dist(p.endpoints()[0], tail) <= _JOIN), None)
         if k is None:
-            raise ValueError(f"stretch(): the pieces of a cut curve do not follow at {tail}")
+            raise ValueError(f"change_length(): the pieces of a cut curve do not follow at {tail}")
         out.append(left.pop(k))
     return out
 
@@ -103,10 +119,74 @@ def _bridge(at: Point, line: _Line, outward: bool):
     return topo.primitives.LineSeg(start=a, end=b)
 
 
+def _is_across(seg, line: _Line) -> bool:
+    """A straight segment perpendicular to the line."""
+    if not isinstance(seg, topo.primitives.LineSeg):
+        return False
+    a, b = seg.endpoints()
+    return abs((b[0] - a[0]) * line.u[0] + (b[1] - a[1]) * line.u[1]) <= _ON_LINE
+
+
+def _in_strip(seg, line: _Line, strip: list) -> bool:
+    """`seg` enters the strip to remove (touching its border is not entering)."""
+    if isinstance(seg, topo.primitives.LineSeg):
+        a, b = (line.side(p) for p in seg.endpoints())
+        return min(a, b) < line.half - _ON_LINE and max(a, b) > _ON_LINE - line.half
+    return bool(topo.geometry.cut_by(seg, strip, keep="inside"))
+
+
+def _folds(a, b, line: _Line) -> bool:
+    """Two edges along the line that run back on each other."""
+    along = []
+    for seg in (a, b):
+        if not isinstance(seg, topo.primitives.LineSeg):
+            return False
+        p, q = seg.endpoints()
+        if abs(line.side(p) - line.side(q)) > _ON_LINE:
+            return False
+        along.append((q[0] - p[0]) * line.u[0] + (q[1] - p[1]) * line.u[1])
+    return along[0] * along[1] < 0
+
+
+def _refuse(at: Point, line: _Line):
+    raise ValueError(f"change_length(): cannot shorten by {2 * line.half:g} mm: the strip to remove "
+                     f"holds more than edges perpendicular to the line, near ({at[0]:.3f}, {at[1]:.3f})")
+
+
+def _shorten_chain(segments: list, styles: list, line: _Line, strip: list,
+                   closed: bool) -> Tuple[list, list]:
+    """The segments of one curve with the strip removed; an edge wholly in
+    the strip disappears, its style with it."""
+    out, out_styles, gaps = [], [], []
+    for k, seg in enumerate(segments):
+        if _is_across(seg, line):
+            a, b = (line.move_point(p) for p in seg.endpoints())
+            if math.dist(a, b) <= _JOIN:
+                gaps.append((len(out), seg))
+                continue
+            seg = topo.primitives.LineSeg(start=a, end=b)
+        elif _in_strip(seg, line, strip):
+            _refuse(seg.point_at(sum(seg.t_range) / 2), line)
+        elif _piece_side(seg, line) > 0:
+            seg = seg.translated(*line.v)
+        out.append(seg)
+        out_styles.append(styles[k] if k < len(styles) else None)
+    for k, seg in gaps:
+        if not out:
+            _refuse(seg.endpoints()[0], line)
+        if (closed or 0 < k < len(out)) and _folds(out[k - 1], out[k % len(out)], line):
+            _refuse(seg.endpoints()[0], line)
+    if any(s is None for s in out_styles):
+        out_styles = []
+    return out, out_styles
+
+
 def _stretch_chain(segments: list, styles: list, line: _Line, region: list,
                    closed: bool) -> Tuple[list, list]:
     """The segments of one curve cut, moved and bridged; styles kept aligned
     (a bridge takes the style of the piece before it)."""
+    if line.half:
+        return _shorten_chain(segments, styles, line, region, closed)
     parts = []
     for k, seg in enumerate(segments):
         style = styles[k] if k < len(styles) else None
@@ -156,7 +236,10 @@ def _point_fields(item, line: _Line, share: Optional[float]) -> dict:
     if getattr(item, "pts", None):
         fields["pts"] = [move(p) for p in item.pts]
     if getattr(item, "dashes", None):
-        fields["dashes"] = [(move(a), move(b)) for a, b in item.dashes]
+        moved = [(a, b, move(a), move(b)) for a, b in item.dashes]
+        # a dash removed with the strip goes; one drawn as a dot stays
+        fields["dashes"] = [(c, d) for a, b, c, d in moved
+                            if math.dist(c, d) > _JOIN or math.dist(a, b) <= _JOIN]
     return fields
 
 
@@ -173,8 +256,15 @@ def _stretch_item(item, line: _Line, region: list):
                        None not in ends and all(abs(line.side(p)) <= _ON_LINE for p in ends)):
         return _shift_curve(item, line, 0.5, **_point_fields(item, line, 0.5))
     if not segments:
+        if line.half and None not in ends:
+            _shorten_chain([topo.primitives.LineSeg(start=ends[0], end=ends[1])], [], line, region, False)
         return dataclasses.replace(item, **_point_fields(item, line, None))
-    sides ={side for s in segments for _, side in _cut(s, line, region)}
+    if line.half:
+        ds = [line.side(p) for s in segments for p in _samples(s)]
+        clear = not any(_in_strip(s, line, region) for s in segments)
+        sides = {1 if d > 0 else -1 for d in ds} if clear else {1, -1}
+    else:
+        sides = {side for s in segments for _, side in _cut(s, line, region)}
     if sides == {1}:
         return _shift_curve(item, line, 1.0, **_point_fields(item, line, 1.0))
     if sides == {-1}:
@@ -192,14 +282,24 @@ def _stretch_contours(contours: Iterable, line: _Line, region: list) -> dict:
     return new
 
 
-def _shift_rendered(rendered, line: _Line):
-    dx, dy = line.v
+def _shift_rendered(rendered, line: _Line, share: float):
+    dx, dy = share * line.v[0], share * line.v[1]
     return dataclasses.replace(
         rendered,
         strokes=[[(x + dx, y + dy) for x, y in s] for s in rendered.strokes],
         fills=[[(x + dx, y + dy) for x, y in f] for f in rendered.fills],
-        texts=[dataclasses.replace(t, position=line.move(t.position)) for t in rendered.texts],
+        texts=[dataclasses.replace(t, position=line.move(t.position, share)) for t in rendered.texts],
     )
+
+
+def _shift_text(text, line: _Line):
+    """A text beyond the line moves whole, one in the removed strip by half."""
+    d = line.side(text.position)
+    if d <= max(_ON_LINE, line.half) and not (line.half and abs(d) < line.half):
+        return text
+    share = 0.5 if line.half and abs(d) < line.half else 1.0
+    return dataclasses.replace(text, position=line.move(text.position, share),
+                               rendered=_shift_rendered(text.rendered, line, share))
 
 
 def _reach(result: topo.Result, line: _Line) -> float:
@@ -215,47 +315,58 @@ def _reach(result: topo.Result, line: _Line) -> float:
     return 4 * (math.hypot(max(xs) - min(xs), max(ys) - min(ys)) + 1.0)
 
 
-def stretch(result: topo.Result, start: Point, end: Point, by: float) -> topo.Result:
+def change_length(result: topo.Result, start: Point, end: Point, by: float) -> topo.Result:
     """
-    The part stretched by `by` mm across the line through `start` → `end`
-    (MAP.md D98): everything on the left of the line (looking from `start`
-    to `end`) moves rigidly by `by` along the left normal, and where a curve
-    crossed the line a straight bridge perpendicular to it joins the two
-    sides. A curve lying on the line stays, except an open one (a bend line,
-    `BendingLine.start/end/dashes` too), which moves by `by / 2`: it marks the
-    middle of the bend zone, where the material is added. A hole, a slot, a
-    text wholly beyond the line moves whole and keeps its shape and its
-    distance from the bend. Works on every topo primitive.
+    The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across
+    the line through `start` → `end` (MAP.md D98, D100): everything on the left
+    of the line (looking from `start` to `end`) moves rigidly by `by` along
+    the left normal.
 
-    To stretch at a bend, pass its `start`/`end` (the side that moves is the
-    one on the left: swap them for the other); to stretch several bends,
-    call it once per bend and read each next bend from the result, which has
-    moved. `snapbend.bend_stretch` gives `by` from the K of each bend.
+    Longer: where a curve crossed the line a straight bridge perpendicular to
+    it joins the two sides. Shorter: a strip `|by|` wide centred on the line
+    is removed, the exact inverse. Only straight edges perpendicular to the
+    line may be in the strip: a hole, a corner, an arc, a slanted edge there
+    has no right answer and is refused.
+
+    An open curve lying on the line (a bend line, `BendingLine.start/end/
+    dashes` too) moves by `by / 2`: it marks the middle of the bend zone. A
+    hole, a slot, a text wholly beyond the line moves whole.
+
+    To work at a bend, pass its `start`/`end` (swap them to move the other
+    side); for several bends, call it once per bend and read each next bend
+    from the result, which has moved. `snapbend.bend_stretch` gives `by`.
 
     Mutates `result` in place — the contours of every cluster, the overlay
     items, `result.loose`, `result.texts` (position and drawn geometry; a
     text's `measures` are left as they were) — and returns it. Raises
-    `ValueError` if `by` is not a finite number > 0 (shortening removes
-    material: not done) or if `start` and `end` are the same point.
+    `ValueError`, with `result` untouched, if `by` is 0 or not finite, if
+    `start` and `end` are the same point, or if the strip is not clear.
     """
-    if not isinstance(by, (int, float)) or not math.isfinite(by) or by <= 0:
-        raise ValueError(f"stretch(): by must be a finite number > 0, got {by!r}")
+    if not isinstance(by, (int, float)) or not math.isfinite(by) or by == 0:
+        raise ValueError(f"change_length(): by must be a finite number other than 0, got {by!r}")
     if math.dist(start, end) <= _ON_LINE:
-        raise ValueError("stretch(): start and end are the same point, no line")
+        raise ValueError("change_length(): start and end are the same point, no line")
     line = _Line(start, end, float(by))
-    region = line.region(_reach(result, line))
+    reach = _reach(result, line) + abs(by)
+    region = line.strip(reach) if by < 0 else line.region(reach)
 
+    # everything is computed before anything is assigned: a refusal leaves
+    # the result as it was
+    clusters = []
     for cluster in result.clusters:
         new = _stretch_contours([cluster.outer] + list(cluster.inners), line, region)
+        overlay = {} if cluster.overlay is None else {
+            name: [_stretch_item(i, line, region) for i in items]
+            for name, items in cluster.overlay.items()}
+        clusters.append((new, overlay))
+    loose = [_stretch_item(c, line, region) for c in result.loose]
+    texts = [_shift_text(t, line) for t in result.texts]
+
+    for cluster, (new, overlay) in zip(result.clusters, clusters):
         cluster.outer = new[id(cluster.outer)]
         cluster.inners = [new[id(c)] for c in cluster.inners]
-        if cluster.overlay is not None:
-            for name, items in list(cluster.overlay.items()):
-                cluster.overlay.attach(name, [_stretch_item(i, line, region) for i in items])
-    result.loose = [_stretch_item(c, line, region) for c in result.loose]
-    result.texts = [
-        dataclasses.replace(t, position=line.move(t.position), rendered=_shift_rendered(t.rendered, line))
-        if line.side(t.position) > _ON_LINE else t
-        for t in result.texts
-    ]
+        for name, items in overlay.items():
+            cluster.overlay.attach(name, items)
+    result.loose = loose
+    result.texts = texts
     return result

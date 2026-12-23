@@ -254,7 +254,7 @@ orfana dal percorso di default di `snapbend` (D45), resta pubblica.
 bend_stretch(angles_deg: Sequence[float], thickness: float, *,
              total: float | None = None,
              delta_k: Sequence[float] | None = None,
-             k: Sequence[float] | None = None) -> list[BendStretch]
+             k: Sequence[float | None] | None = None) -> list[BendStretch]
 
 @dataclass(frozen=True)
 class BendStretch:
@@ -272,7 +272,8 @@ one). `k` is the current K of each bend (the `K` of a press-brake text):
 then `new_k = k + delta_k`, and a `UserWarning` for every bend whose new K
 leaves [0, 0.5] (without `k`: whose ΔK alone is wider than that range) — the
 numbers are still returned. Pure math: moving the geometry is
-`snapbend.flat.stretch`.
+`snapbend.flat.change_length`. A K not known is `None`, never 0: `by` is right
+all the same, `new_k` is `None`. A negative `total` / `delta_k` shortens.
 **Raises** `ValueError` if not exactly one of `total` / `delta_k`, if
 `thickness <= 0`, an angle outside (0, 180], no angle, or `delta_k` / `k`
 not one per angle.
@@ -829,15 +830,15 @@ result = detect_flat(doc, "holes")
 widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
 ```
 
-### `stretch`
+### `change_length`
 
 ```python
-snapbend.flat.stretch(result, start: tuple[float, float], end: tuple[float, float],
-                      by: float) -> Result
+snapbend.flat.change_length(result, start: tuple[float, float], end: tuple[float, float],
+                            by: float) -> Result
 ```
 
-The part stretched by `by` mm across the infinite line through `start` →
-`end` (D98): everything on the left of the line (looking from `start` to
+The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across the infinite line through `start` →
+`end` (D98, D100): everything on the left of the line (looking from `start` to
 `end`) moves rigidly by `by` along the left normal; where a curve crosses
 the line a straight bridge perpendicular to it joins the two sides (a slot
 across the line gets `by` longer). A curve lying on the line stays, except an
@@ -849,21 +850,26 @@ bend. Every topo primitive (cuts by `topo.geometry.cut_by`). Swap
 bend, reading each next bend from the result. `snapbend.bend_stretch` gives
 `by` from each bend's K.
 
+With `by < 0` a strip `|by|` wide, centred on the line, is removed and the
+left side closes the gap: the exact inverse of lengthening. Only straight
+edges perpendicular to the line may be in the strip; a hole, a corner, an arc
+or a slanted edge there is refused, and `result` is left untouched.
+
 **Mutates** `result`: every cluster's outer and inners (inners re-linked to
 the new parents), the overlay items, `result.loose`, `result.texts`
 (position and drawn geometry; `measures` are not moved). A `Hole` crossed by
 the line keeps its `diameter`, no longer true.
-**Raises** `ValueError` if `by` is not a finite number > 0 (shortening is not
-done) or `start` and `end` are the same point.
+**Raises** `ValueError` if `by` is 0 or not finite, `start` and `end` are the
+same point, or the strip to remove holds anything but perpendicular edges.
 
 ```python
 from snapbend import bend_stretch
-from snapbend.flat import detect_flat, stretch
+from snapbend.flat import detect_flat, change_length
 
 result = detect_flat(doc, "all")
 (bend,) = result.clusters[0].features("bending_lines")
 (row,) = bend_stretch([90], thickness=2.0, total=1.5)
-stretch(result, bend.start, bend.end, row.by)
+change_length(result, bend.start, bend.end, row.by)
 ```
 
 ### `add_tabs`

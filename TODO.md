@@ -32,6 +32,8 @@ when done, together with the item in its section.
   later, not urgent (Federico, 23 Dec 2026); topo's side is already clean.
 - [ ] **S12 — Flat length vs die width** (section of the same name): explain
   the press-brake numbers, answer for the operator.
+  **Frozen** (Federico, 23 Dec 2026): no access to the CAM for about two
+  weeks, resume around 6 Jan 2027.
 
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
@@ -109,12 +111,13 @@ raises every K by the same `delta_k = target / (t * sum(angles in rad))`;
 shifts the geometry beyond each bend by `angle * t * delta_k`; rewrites K and
 BD in the texts. Only bend lines parallel to X, stretch only in Y.
 
+- [ ] **The consumer script is the prototype of a stretcher (MAP.md D100)**:
+  K of each bend from the drawing's information, or from the profile, else `None`;
+  then one measure over all bends, or one bend alone.
 - [ ] **The consumer script** rebuilds `stratch_2.py` on top of D98: reads
   `THICKNESS=` and the `BEND ... A R K BD` texts, calls `bend_stretch` and
-  `stretch` per bend line, rewrites K and BD. The shop script holds client
+  `change_length` per bend line, rewrites K and BD. The shop script holds client
   paths and part codes: rewrite, never copy; it stays outside git.
-- [ ] **Shortening** (`by < 0`) is refused: it removes a strip of material,
-  and a hole in the strip has no right answer. Only when a real case asks.
 - [ ] **A `Hole` crossed by the line** keeps its `diameter`, no longer true
   (it is bridged into a slot). Decide what it becomes when a real case has
   one.
@@ -122,11 +125,11 @@ BD in the texts. Only bend lines parallel to X, stretch only in Y.
   stretch of a plain length, no bend involved. Test for both: the 0.8 mm
   part with two 90° bends Federico named in `sb_stretch/` (file name not
   written here: it carries a part code).
-- [ ] **Which output is right is not known.** `sb_stretch/output_dello_script/`
+- **The outputs are trials, none is a reference** (Federico, 23 Dec 2026). `sb_stretch/output_dello_script/`
   holds outputs of the same 6 mm part: `_stratched` is 13 mm taller in Y
   with K unchanged; `_stretched`, `_2mm` and `.dxf_2mm` are 7.8 mm wider in
-  X (and `_stretched` 2 mm taller in Y) with K raised by 0.0955. Ask Federico
-  before taking any as a reference.
+  X (and `_stretched` 2 mm taller in Y) with K raised by 0.0955.
+  Check the new script by calculation, not against them.
 
 ## Flat length vs die width (Federico, 23 Dec 2026)
 
@@ -235,8 +238,8 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
   geometric construction with geometric parameters only (a line, a
   distance), true without sheet metal (topo D134/D142 pattern: topo the
   construction, the caller where and how much). Who uses it:
-  `snapbend.flat.stretch` (D98), which builds it today on `cut_by` +
-  `translated` (`_stretch_chain`). Test case: `tests/flat/test_stretch.py`,
+  `snapbend.flat.change_length` (D98), which builds it today on `cut_by` +
+  `translated` (`_stretch_chain`). Test case: `tests/flat/test_change_length.py`,
   a 300x200 rectangle cut at y=100, shifted by (0, 2) → bbox
   (0, 0, 300, 202), area 60600; a 20x10 slot across the line → 20x12.
 

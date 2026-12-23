@@ -4,7 +4,7 @@ snapbend/core/stretch.py
 How much each bend line of a flat pattern opens when its K-factor is raised
 (MAP.md D98). The neutral fibre in a bend is `angle_rad * (r + K * t)` long:
 raising K by ΔK adds `angle_rad * t * ΔK` of material, all inside the bend.
-Pure math; moving the geometry is `snapbend.flat.stretch`.
+Pure math; moving the geometry is `snapbend.flat.change_length`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence
 
 # K lives in [0, 0.5]: the neutral fibre lies between the inner face and the
-# middle of the sheet (rules/deduction.py). Outside, the stretch is not a bend.
+# middle of the sheet (rules/deduction.py). Outside, K is a correction, not a
+# bend: a warning, never a refusal (MAP.md D100).
 _K_RANGE = (0.0, 0.5)
 
 
@@ -36,7 +37,7 @@ def bend_stretch(
     *,
     total: Optional[float] = None,
     delta_k: Optional[Sequence[float]] = None,
-    k: Optional[Sequence[float]] = None,
+    k: Optional[Sequence[Optional[float]]] = None,
 ) -> List[BendStretch]:
     """
     The stretch of each bend, one `BendStretch` per angle, in order (MAP.md D98).
@@ -47,7 +48,8 @@ def bend_stretch(
     90° bend takes twice the length of a 45° one.
 
     `k` is the current K of each bend (e.g. the `K` of the press-brake
-    text): then `new_k = k + delta_k`. A `UserWarning` (not an error: the
+    text), `None` for a bend whose K is not known: then `new_k = k + delta_k`,
+    or `None`. A negative `total` / `delta_k` shortens. A `UserWarning` (not an error: the
     numbers are still returned) for every bend whose new K falls outside
     [0, 0.5], or, without `k`, whose ΔK alone is wider than that range: the
     stretch asked is not reachable by K.
@@ -76,14 +78,14 @@ def bend_stretch(
     if k is not None and len(k) != len(angles):
         raise ValueError(f"bend_stretch(): {len(k)} k for {len(angles)} bends")
     rows = [BendStretch(a, math.radians(a) * thickness * dk, dk,
-                        None if k is None else float(k[i]) + dk)
+                        None if k is None or k[i] is None else float(k[i]) + dk)
             for i, (a, dk) in enumerate(zip(angles, ks))]
     lo, hi = _K_RANGE
     for i, row in enumerate(rows):
         if row.new_k is not None and not lo <= row.new_k <= hi:
             reason = f"K {float(k[i]):.4f} + {row.delta_k:.4f} = {row.new_k:.4f}, outside [{lo:g}, {hi:g}]"
         elif row.new_k is None and abs(row.delta_k) > hi - lo:
-            reason = f"ΔK {row.delta_k:.4f} is wider than [{lo:g}, {hi:g}]"
+            reason = f"K unknown, but ΔK {row.delta_k:+.4f} leaves [{lo:g}, {hi:g}] from any starting K"
         else:
             continue
         warnings.warn(f"bend_stretch: bend {i + 1} ({row.angle_deg:g}°): {reason}; "

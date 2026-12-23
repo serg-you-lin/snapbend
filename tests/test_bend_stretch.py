@@ -45,8 +45,20 @@ class TestBendStretch(unittest.TestCase):
         self.assertAlmostEqual(rows[0].by, 1.0, places=12)   # numbers still returned
 
     def test_warns_without_k_when_delta_k_is_wider_than_the_range(self):
-        with self.assertWarnsRegex(UserWarning, "wider than"):
+        with self.assertWarnsRegex(UserWarning, "K unknown, but .* from any starting K"):
             bend_stretch([90, 90], thickness=0.8, total=2.0)
+
+    def test_an_unknown_k_is_none(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            rows = bend_stretch([90, 90], thickness=2.0, delta_k=[0.1, 0.1], k=[None, 0.3])
+        self.assertIsNone(rows[0].new_k)
+        self.assertAlmostEqual(rows[1].new_k, 0.4, places=12)
+
+    def test_a_negative_total_shortens(self):
+        rows = bend_stretch([90, 90], thickness=6.0, total=-1.0, k=[0.4, 0.4])
+        self.assertAlmostEqual(sum(r.by for r in rows), -1.0, places=12)
+        self.assertLess(rows[0].new_k, 0.4)
 
     def test_a_plausible_stretch_is_silent(self):
         with warnings.catch_warnings():
