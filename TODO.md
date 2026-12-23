@@ -20,8 +20,7 @@ when done, together with the item in its section.
 - [ ] **S10 — Boxes, bends on more axes** (section "Parcheggiato — Fase
   4/5"), with corner notches/reliefs on the S8 mechanism.
 - [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
-  pattern"): D98 done (`snapbend.flat.stretch`, `snapbend.bend_stretch`,
-  0.21.0); left: the consumer script on the real file, then the K items of
+  pattern"): the consumer script on the real file, then the K items of
   "K-factor da script".
 - [ ] **13 golden tests fail in `tests/flat/test_golden_process.py`**
   (23 Dec 2026, topo 1.1.1 installed): the same 13 on the 0.20.0 commit, so
@@ -106,11 +105,6 @@ raises every K by the same `delta_k = target / (t * sum(angles in rad))`;
 shifts the geometry beyond each bend by `angle * t * delta_k`; rewrites K and
 BD in the texts. Only bend lines parallel to X, stretch only in Y.
 
-- [x] **snapbend stretches on its own** — MAP.md D98: `snapbend.flat.stretch`
-  (cut-and-shift across any line, a bend line moves by half) and
-  `snapbend.bend_stretch` (per-bend length from ΔK; a total spread with one
-  ΔK). Works on a `Result`; a generated `FlatGeometry` goes through
-  `.to_topo_result()`.
 - [ ] **The consumer script** rebuilds `stratch_2.py` on top of D98: reads
   `THICKNESS=` and the `BEND ... A R K BD` texts, calls `bend_stretch` and
   `stretch` per bend line, rewrites K and BD. The shop script holds client
