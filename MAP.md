@@ -2236,3 +2236,20 @@ Decided, two public names:
   BD. The shop script never checks it: on its 0.8 mm test part, K 0.496,
   any stretch above ~0.005 mm per bend takes K past 0.5. A plain
   `UserWarning`, as `part_fields` does; the numbers are still returned.
+
+### D99 — the logos leave the test drawings; the 13 red goldens were topo reading more (23 Dec 2026)
+topo 1.1.1 explodes nested INSERTs to the bottom (topo D373); before, a block
+inside a block was lost without a word. In `senza_linea_piega` (single and
+multiple) and `sviluppo_multiparte` the nested block is the logo of the title
+block, in the last one with its frame: read as cuts, it gave 8 clusters
+instead of 6 and 22 instead of 18, and shifted the part indexes. 13 goldens
+red, none for a fault of `detect_flat`: with only the nested INSERTs dropped
+in memory, 104 of 104 passed.
+
+Decided (Federico left the choice to Claude): the nested block is emptied in
+the drawings, not the goldens regenerated. The logos name real companies,
+which must not be in git, and they are not what these files test. Same for
+`lineette_bastarde`, `lineette_spurie` and `fa_che_non_mi_incazzi`, green but
+with the same logos. Only the lines inside the block definition are removed,
+every other byte is as before; no golden moved. How a title block should be
+read stays open in `TODO.md`.

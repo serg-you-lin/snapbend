@@ -22,10 +22,14 @@ when done, together with the item in its section.
 - [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
   pattern"): the consumer script on the real file, then the K items of
   "K-factor da script".
-- [ ] **13 golden tests fail in `tests/flat/test_golden_process.py`**
-  (23 Dec 2026, topo 1.1.1 installed): the same 13 on the 0.20.0 commit, so
-  not D98 — e.g. `senza_linea_piega__005` area 3941.94 vs golden 4400. Find
-  the cause before anything else touches `detect_flat`; never regenerate.
+- [ ] **A title block read as a part (MAP.md D99).** `detect_flat` counts the
+  frame of a title block as a cluster, and with topo 1.1.1 a logo inside it
+  becomes inners and islands. Decide whether snapbend recognises it and
+  leaves it out, and by which fact. Test case to build: an invented title
+  block with a logo in a nested block, no real drawing.
+- [ ] **Client logos in the git history (MAP.md D99).** Removed from the six
+  drawings, still in the past commits, pushed. The history is rewritten
+  later, not urgent (Federico, 23 Dec 2026); topo's side is already clean.
 - [ ] **S12 — Flat length vs die width** (section of the same name): explain
   the press-brake numbers, answer for the operator.
 
