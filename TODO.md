@@ -170,8 +170,9 @@ off 2.02 mm; net −0.24 mm, longer flat. With K fixed a wider die gives a
 shorter flat, as Federico expects; the opposite comes from the CAM raising K
 with R. Federico: "dipende dal punzone". Measured: the CAM's R is V/6 for
 EV4/EV5/EV6 (2, 2.667, 3.333) but not for EV7 (5.07, V/6 = 4) nor EV30
-(6.14, V/6 = 5). Federico: on those he used a punch with a larger radius,
-which made the flat longer ("è per forza quello"); the punch is not in the
+(6.14, V/6 = 5). Federico: he used a punch with a larger radius (R4),
+which made the flat shorter ("ha senso": with K fixed a larger R means a
+larger deduction); the punch is not in the
 DXFs (the `.fx`/`.bnc` may name it). snapbend takes R from V only and knows
 no punch. Usual air-bending rule, not checked on these files: when the
 punch radius is above the natural one, the part takes the punch's. A
