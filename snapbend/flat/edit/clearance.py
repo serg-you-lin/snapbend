@@ -221,10 +221,11 @@ def _widen_cluster(result: topo.Result, cluster, min_gap: float) -> None:
                 found.pop(p)
 
     name = cluster.label or "part"
+    new: Dict[int, topo.Contour] = {}
     for k in sorted(touched):
         src, body = sources[k], bodies[k]
         if k <= len(cluster.inners):
-            replace_contours(cluster, {id(src): dataclasses.replace(src, segments=body.segments)})
+            new[id(src)] = dataclasses.replace(src, segments=body.segments)
         else:
             coll, idx, item = voids[k - 1 - len(cluster.inners)]
             fields = {"segments": body.segments}
@@ -240,6 +241,7 @@ def _widen_cluster(result: topo.Result, cluster, min_gap: float) -> None:
             f"to keep {min_gap:g} mm between cuts",
             points=[((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)],
         ))
+    replace_contours(cluster, new)
     for (i, j), gs in found.items():
         for g in gs:
             result.warnings.append(topo.Diagnostic(

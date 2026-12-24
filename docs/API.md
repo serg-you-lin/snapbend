@@ -781,6 +781,8 @@ the lines that touch a part change its contour and its area.
     layer `Invalid`. Un `Diagnostic` `inner-too-close` in `result.warnings` dice
     dove. Un inner con un ruolo deciso dal chiamante non si tocca. Solo inner di
     profondità 1.
+    An invalid countersink is invalid whole: two `Invalid`, the ring with
+    `void=False`, the bottom with `void=True`; no `Hole`.
   **Muta** `result` e lo ritorna; scrive `holes` / `bending_lines` /
   `engrave_lines` su `cluster.overlay`.
 - **`part_fields`** — i dati di lamiera di ogni pezzo, per chi li manda a un

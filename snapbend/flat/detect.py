@@ -99,9 +99,8 @@ def _release_touching_rings(result: topo.Result) -> None:
     pieghe attorno alla base). Si toglie da `cluster.inners` e i suoi lati
     tornano in `result.loose`, una `OpenCurve` per lato: ci arrivano le lane
     come per ogni altra curva sciolta, senza un secondo percorso con gli
-    stessi criteri. I discendenti salgono di un livello (la parità della
-    profondità decide l'area, D89 di topo). Un inner con un ruolo deciso (un
-    foro etichettato) non si tocca.
+    stessi criteri. I discendenti salgono di un livello (`update_tree`). Un
+    inner con un ruolo deciso (un foro etichettato) non si tocca.
     """
     for index, cluster in enumerate(result.clusters):
         for ring in list(cluster.inners):
@@ -110,14 +109,7 @@ def _release_touching_rings(result: topo.Result) -> None:
             if near(ring, cluster.outer) is None:
                 continue
             cluster.inners.remove(ring)
-            for inner in cluster.inners:
-                node = inner
-                while node is not None and node is not ring:
-                    node = node.parent
-                if node is ring:
-                    inner.depth -= 1
-                    if inner.parent is ring:
-                        inner.parent = ring.parent
+            cluster.update_tree()
             result.loose += [
                 topo.model.OpenCurve(role=topo.model.ContourRole.UNKNOWN,
                                      segments=[seg], cluster_ref=index)
@@ -145,8 +137,8 @@ def _split_islands(result: topo.Result, max_drill_diameter: float) -> None:
     """
     Un inner a profondità pari dentro un foro è materiale staccato: tagliato
     il foro, cade. Diventa l'outer di un cluster nuovo, in fondo a
-    `result.clusters`, con i suoi discendenti come inner (profondità
-    ricontata da lui). topo dà la profondità; "è un pezzo" lo dice snapbend.
+    `result.clusters`, con i suoi discendenti come inner. topo dà la
+    profondità (`update_tree`); "è un pezzo" lo dice snapbend.
     Il fondo di una svasatura resta dov'è (`_is_countersink_bottom`): lo
     legge la lane dei fori. Le curve sciolte tutte dentro l'isola passano al
     suo cluster (`cluster_ref`), come farebbe topo per un outer.
@@ -176,16 +168,14 @@ def _split_islands(result: topo.Result, max_drill_diameter: float) -> None:
                 kept.append(inner)
             elif root is not inner:
                 owned[id(root)].append(inner)
-        # le profondità si ricontano dopo aver deciso tutti i proprietari
-        for island in islands:
-            for inner in owned[id(island)]:
-                inner.depth -= island.depth
         cluster.inners = kept
+        cluster.update_tree()
 
         # dalla più profonda: una curva dentro due isole annidate va alla più interna
         for island in sorted(islands, key=lambda i: -i.depth):
-            island.role, island.depth, island.parent = topo.model.ContourRole.OUTER, 0, None
+            island.role = topo.model.ContourRole.OUTER
             result.clusters.append(topo.model.Cluster(island, inners=owned[id(island)]))
+            result.clusters[-1].update_tree()
             new_index = len(result.clusters) - 1
             shape = topo.to_shapely(island).buffer(_LABEL_COVER_EPS)
             for curve in result.loose:
@@ -202,23 +192,36 @@ def _mark_invalid_inners(result: topo.Result, min_distance: float) -> None:
     Resta un vuoto (`is_void`), l'area netta non cambia. La soglia è del
     chiamante, snapbend non ne ha una. Un inner con un ruolo deciso dal
     chiamante non si tocca. Un `Diagnostic` dice dove, in `result.warnings`.
+
+    The unlabeled contours nested in it (the bottom of a countersink: islands
+    are already parts of their own) go with it, on the same layer, and are no
+    hole candidates. The void is the innermost one, as in a countersink read as
+    a `Hole`: the net area is the same with or without the limit.
     """
     from .model import Invalid, REASON_INNER_TOO_CLOSE
     points = []
     for cluster in result.clusters:
-        kept = []
+        close = {}       # id(contour) -> its distance from the outer
         for inner in cluster.inners:
-            gap = None
             if inner.depth == 1 and inner.role == topo.model.ContourRole.INNER:
                 gap = near(inner, cluster.outer, min_distance)
-            if gap is None or gap.distance >= min_distance:
+                if gap is not None and gap.distance < min_distance:
+                    close[id(inner)] = gap.distance
+                    points.append(gap.on_a)
+        unlabeled = (topo.model.ContourRole.UNKNOWN, topo.model.ContourRole.INNER)
+        holders = {id(i.parent) for i in cluster.inners if i.role in unlabeled}
+        kept = []
+        for inner in cluster.inners:
+            ring = inner
+            while ring is not None and id(ring) not in close:
+                ring = ring.parent
+            if ring is None or inner.role not in unlabeled:
                 kept.append(inner)
                 continue
             ensure_overlay(cluster).add("invalid", Invalid(
                 role=INVALID, segments=list(inner.segments), styles=list(inner.styles or []),
-                reason=REASON_INNER_TOO_CLOSE, distance=gap.distance,
+                reason=REASON_INNER_TOO_CLOSE, distance=close[id(ring)], void=id(inner) not in holders,
             ))
-            points.append(gap.on_a)
         cluster.inners = kept
     if points:
         result.warnings.append(topo.Diagnostic(

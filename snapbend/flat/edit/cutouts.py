@@ -67,7 +67,12 @@ def add_inner(result: topo.Result, contour: Sequence) -> topo.Result:
     x, y = ring.centroid
     cluster = _part_around(result, ring, f"add_inner(): the contour around ({x:.3f}, {y:.3f})")
     cluster.inners.append(topo.Contour.from_segments(
-        list(ring.segments), topo.model.ContourRole.INNER, depth=1, parent=cluster.outer))
+        list(ring.segments), topo.model.ContourRole.INNER))
+    try:
+        cluster.update_tree()
+    except ValueError:
+        cluster.inners.pop()     # two contours that were there already are one
+        raise
     return result
 
 

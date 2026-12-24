@@ -369,9 +369,9 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
     texts = [_shift_text(t, line) for t in result.texts]
 
     for cluster, (new, overlay) in zip(result.clusters, clusters):
-        replace_contours(cluster, new)
         for name, items in overlay.items():
             cluster.overlay.attach(name, items)
+        replace_contours(cluster, new)
     result.loose = loose
     result.texts = texts
     return result

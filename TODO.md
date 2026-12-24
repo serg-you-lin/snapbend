@@ -27,6 +27,29 @@ when done, together with the item in its section.
   **Frozen** (Federico, 23 Dec 2026): no access to the CAM for about two
   weeks, resume around 6 Jan 2027.
 
+## Trial of `Cluster.update_tree()`, branch `topo-update-tree` (MAP.md D106)
+
+- [ ] **Merge into `main` only when topo 1.2 is out** and `update_tree()` takes
+  the same contour twice ("Richieste a topo"): then the `expectedFailure` of
+  `tests/flat/test_tree.py` becomes a plain test, and the `try` in `add_inner`
+  goes if nothing can raise there any more.
+- [ ] **A hole drawn on two layers** (holes and cut) is taken from the area
+  twice, before D106 too: a labeled `Hole` and an inner that are one circle.
+- [ ] **A hole tangent to the outer: Federico decides** (it would reopen D76).
+  Measured: `_release_touching_rings` puts it in `loose` as one unknown
+  circle, so it is not cut, the area keeps it as material, and the only trace
+  is topo's `crossing` warning; a countersink becomes a plain hole; what lay
+  in the circle rises to depth 1 and is counted as a void. The rule was made
+  for a ring of bend lines, whose sides are all straight. Proposal: release
+  only the rings made of straight sides alone; a ring with an arc stays an
+  inner of the part, and is a hole or an `Invalid` like any other.
+- [ ] **`widen_gaps` with a `min_gap` the part has no room for** pushes an inner
+  out of the outer: a 40x40 window in an 80x80 part, `min_gap=45`. Before D106
+  in silence, now `ValueError` from `update_tree()` with the part half
+  changed. It should refuse, or stop with `gap-too-narrow`.
+- [ ] **`topo_gaps.near`**: its way round the `gap` that never returned is no
+  longer needed (topo 1.1.3, D380; checked, 45.0 in 5 ms).
+
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
 - [ ] **Testi dentro un'isola.** `_split_islands` sposta il `cluster_ref` delle curve
@@ -197,22 +220,17 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
 
 ## Richieste a topo
 
-- [ ] **`topo.geometry.gap` never returns on two circles concentric but for the
-  rounding.** `gap([CircleSeg(center=(-1018, 165.6), radius=50)],
-  [CircleSeg(center=(-1018, 165.6 + 1.1e-13), radius=5)])`: no answer in 15 s;
-  with the same centre, or around the origin, 5 ms. The stack is in `_distinct`
-  → `_stretch` → `holds` → `_foot`. Why: a washer in a real DXF is this case.
-  Who uses it: `snapbend.flat` (`topo_gaps.near`), which now avoids it when
-  the borders are far apart; it can still hang when `min_inner_distance` is
-  wider than the ring. Test case: the two circles above → 45.0.
-
-- [ ] **Replacing a contour of a `Cluster`.** Putting a new `Contour` in the
-  place of an old one, outer or inner, with the `parent` of the contours nested
-  in it re-linked. Why: the tree is the cluster's own structure, and a caller
-  that forgets the parents gets a wrong one in silence (`widen_gaps` did). Who
-  uses it: `snapbend.flat.edit`, today `common.replace_contours`. Test case: an
-  outer with an inner at depth 1 and one at depth 2; the first replaced → the
-  second has the new one as `parent`.
+- [ ] **`Cluster.update_tree()` on the same contour twice: before 1.2.**
+  Topo D387 keeps the `ValueError` because "no reading gives such a pair". One
+  does: a hole drawn twice, once on the holes layer (role `hole`, structural)
+  and once on the cut layer. `heal().faces()` gives both, one nested in the
+  other (depths 1 and 2, warning `closed-touch`); `update_tree()` on that
+  untouched cluster raises. So `detect_flat` stops on a part it read, if there
+  is an island in it. What: no error, the tree of the reading. That tree is
+  itself in doubt: the area is 40000, as if there were no hole. Test case: a
+  200x200 square and a circle radius 10, plus the same circle with role
+  `hole`, `heal(is_structural=...)`, `faces()`, `update_tree()`. In snapbend:
+  the `expectedFailure` of `tests/flat/test_tree.py`.
 - [ ] **Writing in the overlay of a `Cluster` that has none.** `cluster.overlay`
   is `None` until someone creates it, so every writer checks first. Who uses it:
   `detect_flat`, `add_hole`, `add_tabs`, today `topo_gaps.ensure_overlay`. Test

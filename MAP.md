@@ -2348,3 +2348,22 @@ astraendo dove si può".
   borders are close. Asked to topo.
 - Measured on the 132 test drawings (125 valid): 224 holes and 386 corners, every area as
   expected; no golden moved.
+
+### D106 — the tree of an edited cluster is written by topo: `Cluster.update_tree()` (24 Dec 2026, branch `topo-update-tree`, trial of topo 1.2)
+- `depth` and `parent` are no longer written by hand in `flat/detect.py` and
+  `flat/edit/`: the contours are changed, then topo writes the tree. It fixes
+  `add_tabs`: the inners of a tabbed island kept as `parent` its outer, gone
+  from the cluster. Squares 200/120/80/40: `to_shapely` 32160 → 30560, as `area`.
+- The voids of the overlay count in the tree, so it is written once, after they
+  have moved too (`change_length`, `widen_gaps`), and only on a cluster with a
+  changed contour.
+- **An invalid countersink is invalid whole** (completes D77). With
+  `min_inner_distance` only its ring became `Invalid`; the bottom stayed a
+  hole candidate, and the area lost both circles (39607 instead of 39921).
+  Now what is nested in a ring too close goes with it. The innermost is the
+  void, the ring has `void=False`: the net area is that of the valid
+  countersink, "with or without the limit" as D77 says. The ring still counts
+  as a cut for `add_hole` and the like (`edit.common.voids`).
+- Two contours that cross stay beside each other, as in the reading (topo D387,
+  asked by this trial).
+- Not merged before topo 1.2: open points in `TODO.md`.

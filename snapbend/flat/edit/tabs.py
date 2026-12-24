@@ -189,15 +189,11 @@ def _to_loose(result: topo.Result, host: int, island: int) -> None:
                            f"moved to loose", points=[source.outer.centroid]))
 
 
-def _merge(result: topo.Result, host: int, island: int, depth_shift: int, parent) -> None:
+def _merge(result: topo.Result, host: int, island: int) -> None:
     """Island `island` becomes material of `host`: its inners, overlay, loose
-    curves and texts pass to the host."""
+    curves and texts pass to the host, whose tree is still to be written."""
     target, source = result.clusters[host], result.clusters[island]
-    for inner in source.inners:
-        inner.depth += depth_shift
-        if inner.parent is None:
-            inner.parent = parent
-        target.inners.append(inner)
+    target.inners += source.inners
     if source.overlay is not None:
         for name in source.overlay.names():
             for item in source.features(name):
@@ -282,6 +278,7 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
                 points=[at]))
 
     gone: set = set()
+    changed: set = set()
     order = sorted(by_window.items(), key=lambda kv: -max(_level(k, windows) for k in kv[1][2]))
     for key, (h, window, islands) in order:
         host = result.clusters[h]
@@ -325,19 +322,21 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
 
         opened = open_boundaries(links)
         pieces = [chain for _, chains in opened.boundaries for chain in chains] + [[s] for s in opened.sides]
-        cuts = [topo.Contour.from_segments(ring, topo.model.ContourRole.INNER,
-                                           depth=window.depth, parent=window.parent)
+        cuts = [topo.Contour.from_segments(ring, topo.model.ContourRole.INNER)
                 for ring in _join_rings(pieces)]
         touched = {id(c) for c, _ in opened.boundaries}
         if id(window) in touched:
             host.inners.remove(window)
         host.inners += cuts
         for k in sorted(joined - {h}):
-            _merge(result, h, k, depth_shift=window.depth - 1, parent=window.parent)
+            _merge(result, h, k)
             gone.add(k)
+        changed.add(h)
         result.warnings.append(topo.Diagnostic(
             "island-tabbed", f"{len(joined) - 1} island(s) of {name} held by {len(links)} tab(s)",
             points=[result.clusters[k].outer.centroid for k in sorted(joined - {h})]))
 
+    for h in changed - gone:
+        result.clusters[h].update_tree()
     _drop_clusters(result, gone)
     return result
