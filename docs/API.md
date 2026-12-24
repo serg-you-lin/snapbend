@@ -903,11 +903,12 @@ The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across the infi
 `end` (D98, D100): everything on the left of the line (looking from `start` to
 `end`) moves rigidly by `by` along the left normal; where a curve crosses
 the line a straight bridge perpendicular to it joins the two sides (a slot
-across the line gets `by` longer). A curve lying on the line stays, except an
-open one — a bend line, `BendingLine.start/end/dashes` included — which
+across the line gets `by` longer). A contour that only rests on the line with a
+side moves, or stays, whole: a line along an edge of the part does not lengthen
+it. An open curve lying on the line — a bend line, `BendingLine.start/end/dashes` included —
 moves by `by / 2`, the middle of the bend zone. A hole or a text wholly
 beyond the line moves whole and keeps its shape and its distance from the
-bend. Every topo primitive (cuts by `topo.geometry.cut_by`). Swap
+bend. Every topo primitive (`topo.geometry.cut_and_shift`). Swap
 `start`/`end` to move the other side; for several bends call it once per
 bend, reading each next bend from the result. `snapbend.bend_stretch` gives
 `by` from each bend's K.

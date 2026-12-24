@@ -68,6 +68,25 @@ class TestLonger(unittest.TestCase):
         self.assertEqual(inners[0].bbox, (140.0, 95.0, 160.0, 107.0))
         self.assertAlmostEqual(abs(inners[0].area), 20 * 12, places=6)
 
+    def test_a_slot_resting_on_the_line_keeps_its_size(self):
+        for name, y, moved in (("above", 60, 2), ("below", 40, 0)):
+            with self.subTest(name):
+                slot = topo.geometry.rectangle(40, 20, center=(150, y))
+                doc = topo.load_segments(topo.geometry.rectangle(300, 200, center=(150, 100)) + slot)
+                (inner,) = change_length(detect_flat(doc), (0, 50), (300, 50), 2.0).clusters[0].inners
+                self.assertAlmostEqual(inner.area, 800, places=6)
+                self.assertAlmostEqual(inner.bbox[1], y - 10 + moved, places=6)
+
+    def test_a_flange_narrower_than_the_part_grows_from_either_side(self):
+        # the two shoulders lie on the bend: 250 mm of the line are in the material on one side
+        outline = [(0, 0), (400, 0), (400, 80), (325, 80), (325, 140), (75, 140), (75, 80), (0, 80)]
+        for start, end, grown in (((75, 80), (325, 80), 250), ((325, 80), (75, 80), 400)):
+            with self.subTest(start=start):
+                result = detect_flat(topo.load_segments(topo.geometry.polygon(outline)))
+                outer = change_length(result, start, end, 3.0).clusters[0].outer
+                self.assertAlmostEqual(outer.area, 47000 + 3 * grown, places=6)
+                self.assertAlmostEqual(outer.bbox[3] - outer.bbox[1], 143, places=6)
+
     def test_refuses_a_zero_by_and_a_point_line(self):
         for args in (((0, 100), (300, 100), 0.0), ((0, 100), (300, 100), float("inf")),
                      ((0, 100), (300, 100), float("nan")), ((5, 5), (5, 5), 1.0)):

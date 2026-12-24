@@ -2367,3 +2367,17 @@ astraendo dove si può".
 - Two contours that cross stay beside each other, as in the reading (topo D387,
   asked by this trial).
 - Not merged before topo 1.2: open points in `TODO.md`.
+
+### D107 — `change_length` lengthens with topo's `cut_and_shift` (24 Dec 2026, branch `topo-update-tree`, trial of topo 1.2)
+- The construction asked to topo in D98 is there (topo D375): `_ordered`,
+  `_cut`, `_bridge` and the half-plane faked by a huge rectangle are gone.
+  Shortening (D100) stays here: it removes a strip, topo only opens one.
+- What stays here is the meaning: an open curve on the line, a bend, moves by
+  half; which items move whole; styles kept aligned, by the `index` of topo's
+  pieces.
+- **A contour resting on the line moves whole**: a slot 20 high with a side on
+  the line came out 23 high. So a line along an edge of the part, with the part
+  on its left, moves the part and does not lengthen it; before, it did, on that
+  side only.
+- Measured old against new, 132 drawings, bend lines and random lines: the same
+  areas (within 0.01 mm²), boxes and trees, but for that rule; 5.2 s against 12.4.

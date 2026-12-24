@@ -4,8 +4,8 @@ snapbend/flat/edit/change_length.py
 A flat pattern made longer or shorter across a line (MAP.md D98, D100): the
 part is cut along the line and everything on its left moves rigidly. Longer:
 where a curve crossed the line a straight bridge joins the two sides. Shorter:
-a strip centred on the line is removed. The cuts are
-topo's (`topo.geometry.cut_by`, `translated`); here is the meaning: a bend
+a strip centred on the line is removed. The cut and the bridges are topo's
+(`topo.geometry.cut_and_shift`); here is the meaning: a bend
 line on the line marks the middle of the bend zone and moves by half, the
 flanges stay rigid. Which lines and by how much is the caller's
 (`snapbend.bend_stretch` gives it from the bends' K).
@@ -45,14 +45,6 @@ class _Line:
         """Signed distance of `p` from the line, > 0 on the left (moved)."""
         return (p[0] - self.start[0]) * self.n[0] + (p[1] - self.start[1]) * self.n[1]
 
-    def region(self, reach: float) -> list:
-        """The left half-plane as a ring, wide and deep `reach` mm."""
-        (x, y), (ux, uy), (nx, ny) = self.start, self.u, self.n
-        corners = [(x - reach * ux, y - reach * uy), (x + reach * ux, y + reach * uy),
-                   (x + reach * (ux + nx), y + reach * (uy + ny)),
-                   (x + reach * (nx - ux), y + reach * (ny - uy))]
-        return topo.geometry.polygon(corners)
-
     def strip(self, reach: float) -> list:
         """The strip to remove as a ring, short of its borders by `_ON_LINE`."""
         (x, y), (ux, uy), (nx, ny) = self.start, self.u, self.n
@@ -87,40 +79,6 @@ def _on_line(seg, line: _Line, tolerance: float = _ON_LINE) -> bool:
 def _piece_side(seg, line: _Line) -> int:
     t0, t1 = seg.t_range
     return 1 if line.side(seg.point_at((t0 + t1) / 2)) > 0 else -1
-
-
-def _ordered(seg, pieces: list) -> list:
-    """`pieces` (the tiles of `seg` from `cut_by`) in the order of `seg`."""
-    left = list(pieces)
-    first = seg.endpoints()[0]
-    k = next((i for i, p in enumerate(left) if math.dist(p.endpoints()[0], first) <= _JOIN), 0)
-    out = [left.pop(k)]
-    while left:
-        tail = out[-1].endpoints()[1]
-        k = next((i for i, p in enumerate(left) if math.dist(p.endpoints()[0], tail) <= _JOIN), None)
-        if k is None:
-            raise ValueError(f"change_length(): the pieces of a cut curve do not follow at {tail}")
-        out.append(left.pop(k))
-    return out
-
-
-def _cut(seg, line: _Line, region: list) -> List[Tuple[object, int]]:
-    """(piece, side) for each piece of `seg` in its order: side +1 beyond the
-    line, -1 behind. A primitive lying on the line stays (-1)."""
-    if _on_line(seg, line):
-        return [(seg, -1)]
-    inside = topo.geometry.cut_by(seg, region, keep="inside")
-    outside = topo.geometry.cut_by(seg, region, keep="outside")
-    if not inside:
-        return [(seg, -1)]
-    if not outside:
-        return [(seg, 1)]
-    return [(p, _piece_side(p, line)) for p in _ordered(seg, inside + outside)]
-
-
-def _bridge(at: Point, line: _Line, outward: bool):
-    a, b = (at, line.move(at)) if outward else (line.move(at), at)
-    return topo.primitives.LineSeg(start=a, end=b)
 
 
 def _is_across(seg, line: _Line) -> bool:
@@ -191,35 +149,29 @@ def _shorten_chain(segments: list, styles: list, line: _Line, strip: list,
     return out, out_styles
 
 
-def _stretch_chain(segments: list, styles: list, line: _Line, region: list,
+def _lengthened(segments: list, line: _Line) -> list:
+    """topo's pieces of one curve cut on the line, moved and bridged."""
+    x, y = line.start
+    return topo.geometry.cut_and_shift(segments, line.start, (x + line.u[0], y + line.u[1]), line.v)
+
+
+def _stretch_chain(segments: list, styles: list, line: _Line, strip: list,
                    closed: bool) -> Tuple[list, list]:
-    """The segments of one curve cut, moved and bridged; styles kept aligned
+    """The segments of one curve made longer or shorter; styles kept aligned
     (a bridge takes the style of the piece before it)."""
     if line.half:
-        return _shorten_chain(segments, styles, line, region, closed)
-    parts = []
-    for k, seg in enumerate(segments):
-        style = styles[k] if k < len(styles) else None
-        parts += [(p, side, style) for p, side in _cut(seg, line, region)]
-    out, out_styles = [], []
-    for k, (piece, side, style) in enumerate(parts):
-        if k and side != parts[k - 1][1]:
-            out.append(_bridge(piece.endpoints()[0], line, outward=side > 0))
-            out_styles.append(parts[k - 1][2])
-        out.append(piece.translated(*line.v) if side > 0 else piece)
-        out_styles.append(style)
-    if closed and len(parts) > 1 and parts[-1][1] != parts[0][1]:
-        out.append(_bridge(parts[0][0].endpoints()[0], line, outward=parts[0][1] > 0))
-        out_styles.append(parts[-1][2])
+        return _shorten_chain(segments, styles, line, strip, closed)
+    pieces = _lengthened(segments, line)
+    out_styles = [styles[p.index] if p.index < len(styles) else None for p in pieces]
     if any(s is None for s in out_styles):
         out_styles = []
-    return out, out_styles
+    return [p.segment for p in pieces], out_styles
 
 
-def _stretch_curve(curve, line: _Line, region: list, closed: bool, **fields):
+def _stretch_curve(curve, line: _Line, strip: list, closed: bool, **fields):
     """A copy of `curve` (a topo curve or an overlay item) stretched."""
     segments, styles = _stretch_chain(list(curve.segments), list(getattr(curve, "styles", [])),
-                                      line, region, closed)
+                                      line, strip, closed)
     if hasattr(curve, "styles"):
         fields["styles"] = styles
     return dataclasses.replace(curve, segments=segments, **fields)
@@ -253,7 +205,7 @@ def _point_fields(item, line: _Line, share: Optional[float]) -> dict:
     return fields
 
 
-def _stretch_item(item, line: _Line, region: list):
+def _stretch_item(item, line: _Line, strip: list):
     """One overlay item (a hole, a bend, an engraving, …) stretched. An open
     curve lying on the line (a bend line) moves by half: the material is added
     on both of its sides."""
@@ -267,24 +219,24 @@ def _stretch_item(item, line: _Line, region: list):
         return _shift_curve(item, line, 0.5, **_point_fields(item, line, 0.5))
     if not segments:
         if line.half and None not in ends:
-            _shorten_chain([topo.primitives.LineSeg(start=ends[0], end=ends[1])], [], line, region, False)
+            _shorten_chain([topo.primitives.LineSeg(start=ends[0], end=ends[1])], [], line, strip, False)
         return dataclasses.replace(item, **_point_fields(item, line, None))
     if line.half:
         ds = [line.side(p) for s in segments for p in _samples(s)]
-        clear = not any(_in_strip(s, line, region) for s in segments)
+        clear = not any(_in_strip(s, line, strip) for s in segments)
         sides = {1 if d > 0 else -1 for d in ds} if clear else {1, -1}
     else:
-        sides = {side for s in segments for _, side in _cut(s, line, region)}
+        sides = {1 if p.kind == "moved" else -1 for p in _lengthened(segments, line)}
     if sides == {1}:
         return _shift_curve(item, line, 1.0, **_point_fields(item, line, 1.0))
     if sides == {-1}:
         return item
-    return _stretch_curve(item, line, region, closed, **_point_fields(item, line, None))
+    return _stretch_curve(item, line, strip, closed, **_point_fields(item, line, None))
 
 
-def _stretch_contours(contours: Iterable, line: _Line, region: list) -> dict:
+def _stretch_contours(contours: Iterable, line: _Line, strip: list) -> dict:
     """{id(old): new} for the contours of a cluster (`replace_contours`)."""
-    return {id(c): _stretch_curve(c, line, region, True) for c in contours}
+    return {id(c): _stretch_curve(c, line, strip, True) for c in contours}
 
 
 def _shift_rendered(rendered, line: _Line, share: float):
@@ -353,19 +305,18 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
     if math.dist(start, end) <= _ON_LINE:
         raise ValueError("change_length(): start and end are the same point, no line")
     line = _Line(start, end, float(by))
-    reach = _reach(result, line) + abs(by)
-    region = line.strip(reach) if by < 0 else line.region(reach)
+    strip = line.strip(_reach(result, line) + abs(by)) if by < 0 else []
 
     # everything is computed before anything is assigned: a refusal leaves
     # the result as it was
     clusters = []
     for cluster in result.clusters:
-        new = _stretch_contours([cluster.outer] + list(cluster.inners), line, region)
+        new = _stretch_contours([cluster.outer] + list(cluster.inners), line, strip)
         overlay = {} if cluster.overlay is None else {
-            name: [_stretch_item(i, line, region) for i in items]
+            name: [_stretch_item(i, line, strip) for i in items]
             for name, items in cluster.overlay.items()}
         clusters.append((new, overlay))
-    loose = [_stretch_item(c, line, region) for c in result.loose]
+    loose = [_stretch_item(c, line, strip) for c in result.loose]
     texts = [_shift_text(t, line) for t in result.texts]
 
     for cluster, (new, overlay) in zip(result.clusters, clusters):

@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`41` modules · `199` module-level functions · `30` classes · `7177` lines of code.
+`41` modules · `197` module-level functions · `30` classes · `7128` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -43,7 +43,6 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `BendStretch` | class | `snapbend/core/stretch.py:24` | One bend of a stretch: its angle, the length it adds (mm), the K |
 | `BentProfile` | class | `snapbend/core/bend.py:257` | Profilo piegato: N flange (quote a MEZZERIA) unite da N-1 pieghe. |
 | `_Body` | class | `snapbend/flat/edit/clearance.py:33` | One closed boundary of a cluster and how it may move. |
-| `_bridge` | func | `snapbend/flat/edit/change_length.py:121` |  |
 | `Calibration` | class | `snapbend/rules/deduction.py:247` | Una calibrazione = i dati di calcolo di un'officina. |
 | `_canonical` | func | `snapbend/rules/read_section.py:582` | A section reads the same from either end. Pick a deterministic |
 | `_cap` | func | `snapbend/model/section.py:416` |  |
@@ -52,7 +51,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_centroid` | func | `snapbend/flat/detect.py:946` | Baricentro esatto della curva chiusa; None se non racchiude area. |
 | `_chain_vertex` | func | `snapbend/rules/read_section.py:648` |  |
 | `chamfer_corners` | func | `snapbend/flat/edit/corners.py:23` | Chamfers the given corners, `size` mm along each of the two sides. A corner |
-| `change_length` | func | `snapbend/flat/edit/change_length.py:323` | The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across |
+| `change_length` | func | `snapbend/flat/edit/change_length.py:275` | The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across |
 | `_check_clear` | func | `snapbend/flat/edit/corners.py:92` | Nothing else is drawn in the corner cut off: no other cut, no other part, |
 | `check_end_trims` | func | `snapbend/model/geometry.py:89` | Accorciamenti alle due estremità dell'altezza (MAP.md D85): solo |
 | `_check_orientation` | func | `snapbend/model/geometry.py:40` |  |
@@ -70,7 +69,6 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `CornerArc` | class | `snapbend/model/corners.py:29` | Angles in degrees, as in the "arc" of `FlatGeometry.entities`. |
 | `CornerCut` | class | `snapbend/model/corners.py:39` | The cut of one corner of a ring that runs head to tail. |
 | `_count_bends` | func | `snapbend/flat/detect.py:351` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
-| `_cut` | func | `snapbend/flat/edit/change_length.py:107` | (piece, side) for each piece of `seg` in its order: side +1 beyond the |
 | `_cut` | func | `snapbend/flat/edit/corners.py:42` |  |
 | `cut_corner` | func | `snapbend/model/corners.py:64` | The cut at `corner` of a closed ring: a chamfer with legs `size`, or an arc of |
 | `cut_flat_geometry` | func | `snapbend/model/corners.py:171` | The body of `FlatGeometry.chamfer_corners()` / `.round_corners()`. On any |
@@ -123,7 +121,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `FlatFlange` | class | `snapbend/core/bend.py:202` | Una flangia di `BentProfile` sullo sviluppo (MAP.md D72). |
 | `FlatGeometry` | class | `snapbend/model/geometry.py:151` | Sviluppo piano di una forma sviluppabile — output di Cone.develop() / |
 | `_fmt` | func | `snapbend/model/section.py:63` |  |
-| `_folds` | func | `snapbend/flat/edit/change_length.py:145` | Two edges along the line that run back on each other. |
+| `_folds` | func | `snapbend/flat/edit/change_length.py:103` | Two edges along the line that run back on each other. |
 | `_handle_engrave_closed` | func | `snapbend/flat/detect.py:865` |  |
 | `_handle_engrave_closed_loose` | func | `snapbend/flat/detect.py:852` | Come _handle_engrave_open ma per una traccia engrave già chiusa |
 | `_handle_engrave_open` | func | `snapbend/flat/detect.py:836` | Una traccia engrave aperta va al cluster che la contiene |
@@ -132,10 +130,10 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_holds_at` | func | `snapbend/flat/edit/tabs.py:96` | `item` already touches `island` within `2 * width` of `at`. |
 | `Hole` | class | `snapbend/flat/model/hole.py:28` |  |
 | `_hole_from_contour` | func | `snapbend/flat/detect.py:744` |  |
-| `_in_strip` | func | `snapbend/flat/edit/change_length.py:137` | `seg` enters the strip to remove (touching its border is not entering). |
+| `_in_strip` | func | `snapbend/flat/edit/change_length.py:95` | `seg` enters the strip to remove (touching its border is not entering). |
 | `_in_void` | func | `snapbend/flat/detect.py:336` | Il punto non sta sul materiale del pezzo: fuori dall'outer (un intaglio, |
 | `Invalid` | class | `snapbend/flat/model/invalid.py:21` |  |
-| `_is_across` | func | `snapbend/flat/edit/change_length.py:126` | A straight segment perpendicular to the line: over the width of the |
+| `_is_across` | func | `snapbend/flat/edit/change_length.py:84` | A straight segment perpendicular to the line: over the width of the |
 | `_is_countersink_bottom` | func | `snapbend/flat/detect.py:120` | L'inner è il cerchio piccolo di una svasatura: un cerchio concentrico al |
 | `is_structural` | func | `snapbend/flat/roles.py:71` | Predicato strutturale COMPLETO: outer/inner (motore) + hole/countersink/ |
 | `is_threaded_hole` | func | `snapbend/flat/holes.py:17` | True se attorno al cerchio c'è un arco a ~270° (entro ``angle_tolerance`` |
@@ -145,6 +143,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_joints` | func | `snapbend/flat/edit/clearance.py:71` | Control points that are the same point of the ring: the last of a |
 | `k_din6935` | func | `snapbend/rules/deduction.py:75` | Stima DIN 6935 del fattore K (in [0, 0.5]), dal SOLO rapporto |
 | `_labeled_hole_from_contour` | func | `snapbend/flat/detect.py:761` | `Contour` con ruolo foro da role_rules → `Hole(source="labeled")`. |
+| `_lengthened` | func | `snapbend/flat/edit/change_length.py:152` | topo's pieces of one curve cut on the line, moved and bridged. |
 | `_level` | func | `snapbend/flat/edit/tabs.py:62` | How many windows contain island `k`: deeper islands are merged first. |
 | `_Line` | class | `snapbend/flat/edit/change_length.py:32` | The cut line, its left normal and the move of what lies beyond it. |
 | `_longest` | func | `snapbend/flat/edit/clearance.py:101` |  |
@@ -161,18 +160,17 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_normalize_features` | func | `snapbend/flat/detect.py:57` | Normalizza l'argomento `features` di detect_flat() in un set di stringhe. |
 | `officina_file` | func | `snapbend/rules/officina.py:36` | Un file dentro la cartella officina, se c'è una cartella officina e il file esiste. |
 | `officina_folder` | func | `snapbend/rules/officina.py:27` | La cartella officina scelta con `set_officina`; None se nessuna. |
-| `_on_line` | func | `snapbend/flat/edit/change_length.py:83` |  |
+| `_on_line` | func | `snapbend/flat/edit/change_length.py:75` |  |
 | `_order_chain` | func | `snapbend/rules/read_section.py:626` |  |
 | `order_meta` | func | `snapbend/model/geometry.py:101` | I dati d'ordine di un generatore per `.meta` (MAP.md D96): il grado del |
-| `_ordered` | func | `snapbend/flat/edit/change_length.py:92` | `pieces` (the tiles of `seg` from `cut_by`) in the order of `seg`. |
 | `_part_around` | func | `snapbend/flat/edit/cutouts.py:79` | The part `ring` can be cut in: the smallest that holds it, an island |
 | `part_fields` | func | `snapbend/flat/part_fields.py:42` | La funzione `extra` per `topo.to_json(result, extra=...)`, con i dati di |
 | `_partner` | func | `snapbend/rules/read_section.py:476` | L'arco concentrico ad `arc` il cui raggio differisce dello spessore. |
 | `_perimeter` | func | `snapbend/flat/detect.py:954` |  |
 | `_perp_distance` | func | `snapbend/rules/read_section.py:349` |  |
-| `_piece_side` | func | `snapbend/flat/edit/change_length.py:87` |  |
+| `_piece_side` | func | `snapbend/flat/edit/change_length.py:79` |  |
 | `_place` | func | `snapbend/flat/edit/tabs.py:120` | One tab from `boundary` at `at`, to the nearest other boundary of |
-| `_point_fields` | func | `snapbend/flat/edit/change_length.py:235` | The point fields of an overlay item, moved: all by `share` when the |
+| `_point_fields` | func | `snapbend/flat/edit/change_length.py:187` | The point fields of an overlay item, moved: all by `share` when the |
 | `_points_by_window` | func | `snapbend/flat/edit/tabs.py:140` | ({id(window): [(boundary, point)]}, unused): each caller's point goes to |
 | `polar_point` | func | `snapbend/model/geometry.py:30` | Punto a coordinate polari (angolo in gradi). |
 | `_probe_point` | func | `snapbend/flat/detect.py:940` |  |
@@ -181,13 +179,13 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_proxy_pts` | func | `snapbend/flat/detect.py:74` | Vertici di un proxy aperto (OpenCurve), derivati dai suoi segmenti nativi. |
 | `radius_from_v_opening` | func | `snapbend/rules/deduction.py:106` | Stima del raggio interno di piega in aria da una cava a V. |
 | `_ray_point` | func | `snapbend/flat/edit/tabs.py:29` | Where the ray from the contour's centroid at `angle` (radians) leaves its |
-| `_reach` | func | `snapbend/flat/edit/change_length.py:310` |  |
+| `_reach` | func | `snapbend/flat/edit/change_length.py:262` |  |
 | `_read` | func | `snapbend/drawing/sections.py:75` | `read_section()` sugli spigoli del contorno; `None` se ha spigoli che |
 | `read_section` | func | `snapbend/rules/read_section.py:190` |  |
 | `_recover_centerline` | func | `snapbend/rules/read_section.py:397` | Returns (segments, angles, pure_arc_radius, pure_arc_angle_deg) - the |
 | `_recover_from_one_face` | func | `snapbend/rules/read_section.py:504` | Mezzeria da UNA faccia (MAP.md D74), quando il contorno ha più della |
 | `_RecoverError` | class | `snapbend/rules/read_section.py:393` |  |
-| `_refuse` | func | `snapbend/flat/edit/change_length.py:158` |  |
+| `_refuse` | func | `snapbend/flat/edit/change_length.py:116` |  |
 | `_release_touching_rings` | func | `snapbend/flat/detect.py:94` | Un `inner` senza ruolo che tocca l'outer non è un contorno interno del |
 | `RenderContour` | class | `snapbend/flat/model/render.py:21` |  |
 | `replace_contours` | func | `snapbend/flat/edit/common.py:37` | Puts in `cluster` the contours of `new`, {id(old): new}, in the place of the |
@@ -199,17 +197,17 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_result_arcs` | func | `snapbend/flat/detect.py:649` | Ogni arco del risultato: ogni curva è contorno di un cluster o sta in |
 | `_round` | func | `snapbend/flat/edit/clearance.py:123` | One correction for every fixable gap; returns the bodies that moved. |
 | `round_corners` | func | `snapbend/flat/edit/corners.py:37` | Like `chamfer_corners()`, with an arc of `radius` tangent to the two sides. |
-| `_samples` | func | `snapbend/flat/edit/change_length.py:78` |  |
+| `_samples` | func | `snapbend/flat/edit/change_length.py:70` |  |
 | `Section` | class | `snapbend/model/section.py:110` |  |
 | `SectionBend` | class | `snapbend/rules/read_section.py:88` | Una piega letta da sola, senza camminare il profilo (MAP.md D74): una |
 | `SectionReading` | class | `snapbend/rules/read_section.py:103` |  |
 | `_sector_entities` | func | `snapbend/core/cone.py:81` | Settore anulare simmetrico rispetto a X, ampiezza angolare `angle` (gradi). |
 | `set_officina` | func | `snapbend/rules/officina.py:21` | Sceglie la cartella officina per questo programma; None la toglie. |
 | `SheetThicknessTable` | class | `snapbend/rules/read_section.py:64` |  |
-| `_shift_curve` | func | `snapbend/flat/edit/change_length.py:228` | A copy of `curve` translated whole by `share` times the move. |
-| `_shift_rendered` | func | `snapbend/flat/edit/change_length.py:290` |  |
-| `_shift_text` | func | `snapbend/flat/edit/change_length.py:300` | A text beyond the line moves whole, one in the removed strip by half. |
-| `_shorten_chain` | func | `snapbend/flat/edit/change_length.py:163` | The segments of one curve with the strip removed; an edge wholly in |
+| `_shift_curve` | func | `snapbend/flat/edit/change_length.py:180` | A copy of `curve` translated whole by `share` times the move. |
+| `_shift_rendered` | func | `snapbend/flat/edit/change_length.py:242` |  |
+| `_shift_text` | func | `snapbend/flat/edit/change_length.py:252` | A text beyond the line moves whole, one in the removed strip by half. |
+| `_shorten_chain` | func | `snapbend/flat/edit/change_length.py:121` | The segments of one curve with the strip removed; an edge wholly in |
 | `_side` | func | `snapbend/rules/read_section.py:564` | +1 se `p` sta a sinistra della retta percorsa da start a end, -1 a destra. |
 | `_sides` | func | `snapbend/flat/edit/corners.py:63` |  |
 | `splice` | func | `snapbend/model/corners.py:114` | The ring `edges` with `joint` (the chamfer or the arc) in place of the |
@@ -217,10 +215,10 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_spline_box` | func | `snapbend/flat/edit/clearance.py:86` | The box of the control points: it holds the curve (convex hull), which |
 | `_split_into_sides` | func | `snapbend/rules/read_section.py:592` |  |
 | `_split_islands` | func | `snapbend/flat/detect.py:136` | Un inner a profondità pari dentro un foro è materiale staccato: tagliato |
-| `_stretch_chain` | func | `snapbend/flat/edit/change_length.py:194` | The segments of one curve cut, moved and bridged; styles kept aligned |
-| `_stretch_contours` | func | `snapbend/flat/edit/change_length.py:285` | {id(old): new} for the contours of a cluster (`replace_contours`). |
-| `_stretch_curve` | func | `snapbend/flat/edit/change_length.py:219` | A copy of `curve` (a topo curve or an overlay item) stretched. |
-| `_stretch_item` | func | `snapbend/flat/edit/change_length.py:256` | One overlay item (a hole, a bend, an engraving, …) stretched. An open |
+| `_stretch_chain` | func | `snapbend/flat/edit/change_length.py:158` | The segments of one curve made longer or shorter; styles kept aligned |
+| `_stretch_contours` | func | `snapbend/flat/edit/change_length.py:237` | {id(old): new} for the contours of a cluster (`replace_contours`). |
+| `_stretch_curve` | func | `snapbend/flat/edit/change_length.py:171` | A copy of `curve` (a topo curve or an overlay item) stretched. |
+| `_stretch_item` | func | `snapbend/flat/edit/change_length.py:208` | One overlay item (a hole, a bend, an engraving, …) stretched. An open |
 | `swap_xy` | func | `snapbend/model/geometry.py:117` | Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il |
 | `_sweep_deg` | func | `snapbend/rules/read_section.py:136` | Signed sweep from a0 to a1 in (-360, 360), positive when ccw. |
 | `_tab_island` | func | `snapbend/flat/edit/tabs.py:105` | `count` tabs from `island` (an outer of `facing.inside`), at rays equally |
@@ -256,7 +254,6 @@ Same name defined at module level in different modules. Not automatically a bug 
 
 | name | defined in |
 |---|---|
-| `_cut` | `snapbend/flat/edit/change_length.py:107` · `snapbend/flat/edit/corners.py:42` |
 | `_joint` | `snapbend/flat/edit/corners.py:68` · `snapbend/model/corners.py:218` |
 | `_mode` | `snapbend/flat/edit/clearance.py:41` · `snapbend/rules/read_section.py:374` |
 
@@ -405,33 +402,31 @@ _snapbend/flat/edit/__init__.py_
 
 No module-level function or class.
 
-#### `snapbend/flat/edit/change_length.py` — 377 lines
+#### `snapbend/flat/edit/change_length.py` — 328 lines
 
 _snapbend/flat/edit/change_length.py_
 
 - **class** `_Line` — L32 — The cut line, its left normal and the move of what lies beyond it.
-  - methods: `__init__`, `side`, `region`, `strip`, `move`, `move_point`
-- `_samples(seg) -> List[Point]` — L78
-- `_on_line(seg, line: _Line, tolerance: float=_ON_LINE) -> bool` — L83
-- `_piece_side(seg, line: _Line) -> int` — L87
-- `_ordered(seg, pieces: list) -> list` — L92 — `pieces` (the tiles of `seg` from `cut_by`) in the order of `seg`.
-- `_cut(seg, line: _Line, region: list) -> List[Tuple[object, int]]` — L107 — (piece, side) for each piece of `seg` in its order: side +1 beyond the
-- `_bridge(at: Point, line: _Line, outward: bool)` — L121
-- `_is_across(seg, line: _Line) -> bool` — L126 — A straight segment perpendicular to the line: over the width of the
-- `_in_strip(seg, line: _Line, strip: list) -> bool` — L137 — `seg` enters the strip to remove (touching its border is not entering).
-- `_folds(a, b, line: _Line) -> bool` — L145 — Two edges along the line that run back on each other.
-- `_refuse(at: Point, line: _Line)` — L158
-- `_shorten_chain(segments: list, styles: list, line: _Line, strip: list, closed: bool) -> Tuple[list, list]` — L163 — The segments of one curve with the strip removed; an edge wholly in
-- `_stretch_chain(segments: list, styles: list, line: _Line, region: list, closed: bool) -> Tuple[list, list]` — L194 — The segments of one curve cut, moved and bridged; styles kept aligned
-- `_stretch_curve(curve, line: _Line, region: list, closed: bool, **fields)` — L219 — A copy of `curve` (a topo curve or an overlay item) stretched.
-- `_shift_curve(curve, line: _Line, share: float, **fields)` — L228 — A copy of `curve` translated whole by `share` times the move.
-- `_point_fields(item, line: _Line, share: Optional[float]) -> dict` — L235 — The point fields of an overlay item, moved: all by `share` when the
-- `_stretch_item(item, line: _Line, region: list)` — L256 — One overlay item (a hole, a bend, an engraving, …) stretched. An open
-- `_stretch_contours(contours: Iterable, line: _Line, region: list) -> dict` — L285 — {id(old): new} for the contours of a cluster (`replace_contours`).
-- `_shift_rendered(rendered, line: _Line, share: float)` — L290
-- `_shift_text(text, line: _Line)` — L300 — A text beyond the line moves whole, one in the removed strip by half.
-- `_reach(result: topo.Result, line: _Line) -> float` — L310
-- `change_length(result: topo.Result, start: Point, end: Point, by: float) -> topo.Result` — L323 — The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across
+  - methods: `__init__`, `side`, `strip`, `move`, `move_point`
+- `_samples(seg) -> List[Point]` — L70
+- `_on_line(seg, line: _Line, tolerance: float=_ON_LINE) -> bool` — L75
+- `_piece_side(seg, line: _Line) -> int` — L79
+- `_is_across(seg, line: _Line) -> bool` — L84 — A straight segment perpendicular to the line: over the width of the
+- `_in_strip(seg, line: _Line, strip: list) -> bool` — L95 — `seg` enters the strip to remove (touching its border is not entering).
+- `_folds(a, b, line: _Line) -> bool` — L103 — Two edges along the line that run back on each other.
+- `_refuse(at: Point, line: _Line)` — L116
+- `_shorten_chain(segments: list, styles: list, line: _Line, strip: list, closed: bool) -> Tuple[list, list]` — L121 — The segments of one curve with the strip removed; an edge wholly in
+- `_lengthened(segments: list, line: _Line) -> list` — L152 — topo's pieces of one curve cut on the line, moved and bridged.
+- `_stretch_chain(segments: list, styles: list, line: _Line, strip: list, closed: bool) -> Tuple[list, list]` — L158 — The segments of one curve made longer or shorter; styles kept aligned
+- `_stretch_curve(curve, line: _Line, strip: list, closed: bool, **fields)` — L171 — A copy of `curve` (a topo curve or an overlay item) stretched.
+- `_shift_curve(curve, line: _Line, share: float, **fields)` — L180 — A copy of `curve` translated whole by `share` times the move.
+- `_point_fields(item, line: _Line, share: Optional[float]) -> dict` — L187 — The point fields of an overlay item, moved: all by `share` when the
+- `_stretch_item(item, line: _Line, strip: list)` — L208 — One overlay item (a hole, a bend, an engraving, …) stretched. An open
+- `_stretch_contours(contours: Iterable, line: _Line, strip: list) -> dict` — L237 — {id(old): new} for the contours of a cluster (`replace_contours`).
+- `_shift_rendered(rendered, line: _Line, share: float)` — L242
+- `_shift_text(text, line: _Line)` — L252 — A text beyond the line moves whole, one in the removed strip by half.
+- `_reach(result: topo.Result, line: _Line) -> float` — L262
+- `change_length(result: topo.Result, start: Point, end: Point, by: float) -> topo.Result` — L275 — The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across
 
 #### `snapbend/flat/edit/clearance.py` — 283 lines
 

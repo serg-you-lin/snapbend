@@ -27,7 +27,7 @@ when done, together with the item in its section.
   **Frozen** (Federico, 23 Dec 2026): no access to the CAM for about two
   weeks, resume around 6 Jan 2027.
 
-## Trial of `Cluster.update_tree()`, branch `topo-update-tree` (MAP.md D106)
+## Trial of topo 1.2, branch `topo-update-tree` (MAP.md D106, D107)
 
 - [ ] **Merge into `main` only when topo 1.2 is out** and `update_tree()` takes
   the same contour twice ("Richieste a topo"): then the `expectedFailure` of
@@ -262,17 +262,6 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
   which measures each moved curve with itself every round. Test case: the
   `_hourglass` of `tests/flat/test_clearance.py` with the triple point put
   back (see its docstring).
-
-- [ ] **Cut-and-shift across a line.** The ring (or open chain) cut along
-  an infinite line, the pieces on one side translated by a vector, a
-  straight bridge at each crossing so the ring stays closed. Why: a
-  geometric construction with geometric parameters only (a line, a
-  distance), true without sheet metal (topo D134/D142 pattern: topo the
-  construction, the caller where and how much). Who uses it:
-  `snapbend.flat.change_length` (D98), which builds it today on `cut_by` +
-  `translated` (`_stretch_chain`). Test case: `tests/flat/test_change_length.py`,
-  a 300x200 rectangle cut at y=100, shifted by (0, 2) → bbox
-  (0, 0, 300, 202), area 60600; a 20x10 slot across the line → 20x12.
 
 ## Richieste dai consumer (MAP.md D71)
 
