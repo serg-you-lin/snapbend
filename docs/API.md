@@ -453,7 +453,7 @@ sec.to_dxf("sezione_L.dxf")
 FlatGeometry(
     entities: list[dict], label: str = "", meta: dict = {},
     reference_entities: list[dict] = [], bends: list["BendResult"] = [],
-    flanges: list["FlatFlange"] = [],
+    flanges: list["FlatFlange"] = [], cutouts: list[list[dict]] = [],
 )
 ```
 
@@ -469,6 +469,34 @@ Il contratto neutro fra `snapbend` e chiunque a valle — output di ogni
 
 **Raises**: `ImportError` da entrambi i metodi se topo non è
 installato (messaggio esplicito, `pip install -e <path a topo>`).
+
+**Holes and inner contours of the caller** (MAP.md D101; no topo needed):
+
+- **`.add_hole(center, diameter) -> FlatGeometry`** — a round hole, role
+  `hole` at any diameter. **Raises** `ValueError` if `diameter` is not a
+  positive finite number or `center` is not finite.
+- **`.add_inner(entities) -> FlatGeometry`** — one closed contour, role
+  `inner`, in the schema of `entities` (`line`, `arc`, `circle`, `polygon`,
+  `spline`, `ellipse`); the dicts are copied. A circle given here is read by
+  `detect_flat`, which makes it a hole below its diameter threshold.
+  **Raises** `ValueError` if the list is empty.
+
+Both take the coordinates of `entities` (with `orientation="vertical"` the
+development runs along Y), **mutate** the object (`entities` and `cutouts`)
+and return it, so the calls can be chained.
+
+The position is checked on export, by `to_topo_result()`, `to_dxf()` and
+`to_json()`: **`ValueError`**, naming the index in `cutouts`, if a contour is
+not one closed contour, is not wholly inside the part, or touches the edge or
+another cutout. A hole on a bend line is accepted: the caller decides.
+Entities appended to `entities` by hand are not checked.
+
+```python
+flat = develop_from_external_flanges([50, 80], [Bend(angle=90)], thickness=2, width=200)
+u = flat.flanges[1].position(30)      # 30 from the outer face of flange 0
+flat.add_hole((u, 60), 9).add_hole((u, 140), 9)
+flat.to_dxf("bracket.dxf")
+```
 
 ### `polar_point`
 

@@ -167,6 +167,9 @@ class FlatGeometry:
                            BentProfile.develop()): il suo tratto sullo
                            sviluppo e `position()`, che ci porta un punto
                            del pezzo piegato (MAP.md D72)
+    cutouts:               one list of entities per closed contour added with
+                           `add_hole()`/`add_inner()` (MAP.md D101): the same
+                           dicts that are in `entities`
     """
     entities: List[Dict[str, Any]]
     label: str = ""
@@ -177,6 +180,48 @@ class FlatGeometry:
     bends: List[Any] = field(default_factory=list)
     # una FlatFlange per flangia — come `bends`, solo da BentProfile.develop()
     flanges: List[Any] = field(default_factory=list)
+    cutouts: List[List[Dict[str, Any]]] = field(default_factory=list)
+
+    # ------------------------------------------------------------------
+    # Features added by the caller (MAP.md D101): snapbend applies them,
+    # which ones and where is the caller's choice
+    # ------------------------------------------------------------------
+
+    def add_hole(self, center: Tuple[float, float], diameter: float) -> "FlatGeometry":
+        """
+        Adds a round hole (role "hole") at `center`, in the coordinates of
+        `entities`; on a bent part `flanges[i].position()` gives the one
+        along the development. Mutates and returns this object.
+
+        It stays a hole at any diameter: the caller said so. That it lies in
+        the material is checked on export, see `to_topo_result()`.
+        """
+        if not (math.isfinite(diameter) and diameter > 0):
+            raise ValueError(f"diameter must be a positive number, got {diameter!r}.")
+        x, y = float(center[0]), float(center[1])
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ValueError(f"center must be finite, got {center!r}.")
+        return self._add_cutout(
+            [{"type": "circle", "center": (x, y), "radius": diameter / 2.0}], "hole")
+
+    def add_inner(self, entities: List[Dict[str, Any]]) -> "FlatGeometry":
+        """
+        Adds one closed inner contour (role "inner"), in the schema and the
+        coordinates of `entities`; a role already in the dicts is replaced.
+        The dicts are copied. Mutates and returns this object.
+
+        That it is closed and lies in the material is checked on export, see
+        `to_topo_result()`.
+        """
+        if not entities:
+            raise ValueError("an inner contour needs at least one entity.")
+        return self._add_cutout(entities, "inner")
+
+    def _add_cutout(self, entities: List[Dict[str, Any]], role: str) -> "FlatGeometry":
+        cutout = [{**entity, "role": role} for entity in entities]
+        self.entities.extend(cutout)
+        self.cutouts.append(cutout)
+        return self
 
     # ------------------------------------------------------------------
     # Integrazione con topo — deleghe sottili a snapbend/io/dxf.py, che è
@@ -188,6 +233,10 @@ class FlatGeometry:
         Traduce questo sviluppo in un Result passando da
         topo.load_geometry() + snapbend.flat.detect_flat() — stesso contratto
         di qualsiasi altra sorgente topo (DXF, PDF, ...).
+
+        Raises ValueError if a contour of `cutouts` is not one closed
+        contour, is not wholly inside the part, or touches the edge or
+        another cutout (MAP.md D101). `to_dxf` and `to_json` go through here.
         """
         from ..io.dxf import to_topo_result
         return to_topo_result(self)

@@ -28,6 +28,10 @@ def to_topo_result(flat: "FlatGeometry"):
     Traduce `flat` in un Result passando da topo.load_geometry() +
     snapbend.flat.detect_flat() — stesso contratto di qualsiasi altra
     sorgente topo (DXF, PDF, ...).
+
+    The role "outer" is not passed on: topo gives an inner the explicit role
+    of the contour around it, so an inner would come out as "outer"; without
+    it the outermost contour is the outer by position (MAP.md D101).
     """
     try:
         import topo
@@ -39,7 +43,8 @@ def to_topo_result(flat: "FlatGeometry"):
         ) from exc
 
     doc = topo.load_geometry(
-        flat.entities, source_path=flat.label,
+        [{**e, "role": None} if e.get("role") == "outer" else e for e in flat.entities],
+        source_path=flat.label,
     )
     from ..flat import detect_flat
     result = detect_flat(doc, features="all", label=flat.label)
@@ -48,7 +53,35 @@ def to_topo_result(flat: "FlatGeometry"):
             f"FlatGeometry '{flat.label}' non valido dopo heal(): "
             + " ".join(result.errors)
         )
+    _check_cutouts(flat, result)
     return result
+
+
+def _check_cutouts(flat: "FlatGeometry", result) -> None:
+    """
+    Every contour of `flat.cutouts` is one closed contour, strictly inside the
+    part and apart from the others (MAP.md D101). Without this a hole off the
+    part becomes a second part, and an open contour is dropped in silence.
+    """
+    import topo
+
+    if not flat.cutouts:
+        return
+    # the part is the largest cluster: a cutout off the part is a cluster too
+    part = topo.to_shapely(max(result.clusters, key=lambda c: c.outer.area).outer)
+    shapes = []
+    for i, cutout in enumerate(flat.cutouts):
+        where = f"FlatGeometry '{flat.label}': cutouts[{i}] ({cutout[0]['role']})"
+        read = topo.heal(topo.load_geometry([{**e, "role": None} for e in cutout])).faces()
+        if len(read.clusters) != 1 or read.clusters[0].inners or read.loose:
+            raise ValueError(f"{where} is not one closed contour.")
+        shape = topo.to_shapely(read.clusters[0].outer)
+        if not part.contains_properly(shape):
+            raise ValueError(f"{where} is not wholly inside the part.")
+        for j, other in enumerate(shapes):
+            if shape.intersects(other):
+                raise ValueError(f"{where} touches or overlaps cutouts[{j}].")
+        shapes.append(shape)
 
 
 def to_dxf(

@@ -2275,3 +2275,28 @@ read stays open in `TODO.md`.
   comes from and how much is the caller's. The length of the part itself (a
   profile to 2000, 3000, 4000 mm) is `change_length` on a line the caller
   chooses, no K. The cut-and-shift will move to topo when topo releases it.
+
+### D101 — features on a generated part: snapbend applies them, the caller decides which and where (Federico, 24 Dec 2026)
+- The line drawn by "Fuori scope" moves. A hole at a customer's coordinate is
+  still the caller's **choice** (which, where, read from a drawing); **putting
+  it** on the development is now snapbend's, like a chamfer or a box relief.
+  Federico accepted Claude's proposal.
+- One mechanism: a method of `FlatGeometry` that edits `entities`, in their
+  own coordinates, mutates and returns the object, and works without topo.
+  Now `add_hole(center, diameter)` and `add_inner(entities)`; the corner
+  chamfers (S9) and box reliefs (S10) are further methods of the same kind,
+  which change the outer instead of adding a contour.
+- `cutouts` records what was added, and the check is made on export, in
+  `io/dxf.py`: "closed" and "inside" are topo's to say, and the model may not
+  import it. Checking there also covers a corner cut made after a hole.
+  Refused: open, not wholly inside, touching the edge or another cutout.
+  Measured without the check: a hole off the part or across the edge became a
+  second part in a valid DXF, an open contour vanished without a word.
+- A hole on a bend line is accepted (D72: the caller decides). Entities
+  appended to `entities` by hand are not checked: a countersink, two
+  concentric circles, is legitimate there.
+- **Fault found on the way**: a hand-added `role="inner"` was written on the
+  layer `OuterContour`, though the TODO said it worked. topo gives an inner
+  the explicit role of the contour around it, and the generators label the
+  edge "outer". `to_topo_result` no longer passes "outer" on: topo finds the
+  outermost contour by position.

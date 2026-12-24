@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`35` modules · `174` module-level functions · `28` classes · `6546` lines of code.
+`35` modules · `175` module-level functions · `28` classes · `6628` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -30,7 +30,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `bend_allowance_din6935` | func | `snapbend/rules/deduction.py:86` | Lunghezza dell'asse neutro dentro la piega, con K stimato DIN 6935. |
 | `bend_allowance_from_deduction` | func | `snapbend/rules/deduction.py:65` | Inversa di `bend_deduction` a mezzeria: dall'accorciamento (es. un |
 | `bend_deduction` | func | `snapbend/rules/deduction.py:49` | Accorciamento di piega, formula della fibra neutra. |
-| `_bend_lines` | func | `snapbend/io/dxf.py:339` | Una riga per piega nell'header — gli stessi numeri che dice |
+| `_bend_lines` | func | `snapbend/io/dxf.py:372` | Una riga per piega nell'header — gli stessi numeri che dice |
 | `bend_stretch` | func | `snapbend/core/stretch.py:34` | The stretch of each bend, one `BendStretch` per angle, in order (MAP.md D98). |
 | `_bend_strokes` | func | `snapbend/flat/detect.py:428` | Una curva di ruolo piega con più segmenti, una `OpenCurve` per segmento: |
 | `_bending_line` | func | `snapbend/flat/detect.py:574` |  |
@@ -50,6 +50,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_centroid` | func | `snapbend/flat/detect.py:952` | Baricentro esatto della curva chiusa; None se non racchiude area. |
 | `_chain_vertex` | func | `snapbend/rules/read_section.py:648` |  |
 | `change_length` | func | `snapbend/flat/change_length.py:326` | The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across |
+| `_check_cutouts` | func | `snapbend/io/dxf.py:60` | Every contour of `flat.cutouts` is one closed contour, strictly inside the |
 | `check_end_trims` | func | `snapbend/model/geometry.py:89` | Accorciamenti alle due estremità dell'altezza (MAP.md D85): solo |
 | `_check_orientation` | func | `snapbend/model/geometry.py:40` |  |
 | `_chord_angle_deg` | func | `snapbend/flat/detect.py:85` | Angolo della corda start→end in gradi, modulo 180 (una retta non ha verso). |
@@ -91,7 +92,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_engraving_from_closed` | func | `snapbend/flat/detect.py:827` |  |
 | `_engraving_from_open` | func | `snapbend/flat/detect.py:812` |  |
 | `_ensure_overlay` | func | `snapbend/flat/detect.py:36` | `cluster.overlay`, creandolo alla prima scrittura. |
-| `_entities_bbox` | func | `snapbend/io/dxf.py:236` | Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`) |
+| `_entities_bbox` | func | `snapbend/io/dxf.py:269` | Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`) |
 | `_entity` | func | `snapbend/drawing/sections.py:87` | Segmento nativo di topo -> entità dello schema di `read_section()` |
 | `estimate_k_factor` | func | `snapbend/core/bend.py:84` | Stima un K-factor di partenza da materiale + rapporto R/T, secondo la |
 | `export_part` | func | `snapbend/human_layer.py:66` | Esporta un pezzo su un UNICO file DXF a livelli (Fase 3, MAP.md D32): |
@@ -135,7 +136,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_measure` | func | `snapbend/flat/clearance.py:104` |  |
 | `_merge` | func | `snapbend/flat/tabs.py:189` | Island `island` becomes material of `host`: its inners, overlay, loose |
 | `_merge_engrave_copies` | func | `snapbend/flat/detect.py:300` | Una copia di `doc` con i tratti d'incisione scritti due volte fusi in uno |
-| `_meta_lines` | func | `snapbend/io/dxf.py:329` |  |
+| `_meta_lines` | func | `snapbend/io/dxf.py:362` |  |
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
 | `_mode` | func | `snapbend/flat/clearance.py:39` | `spline` when every primitive is a clamped non-rational B-spline (it is |
 | `_mode` | func | `snapbend/rules/read_section.py:374` | Il valore più frequente (entro 1e-3); con `weights`, quello di peso totale maggiore. |
@@ -201,8 +202,8 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_tangent` | func | `snapbend/rules/read_section.py:571` | La retta tocca l'arco in un suo capo ed è perpendicolare al raggio lì. |
 | `_thickness` | func | `snapbend/rules/read_section.py:255` |  |
 | `tipo_cliente_coerente` | func | `snapbend/rules/deduction.py:438` | Controlla che una calibrazione mantenga la promessa del suo |
-| `to_dxf` | func | `snapbend/io/dxf.py:54` | Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti |
-| `to_json` | func | `snapbend/io/dxf.py:89` | Scrive su file il JSON del pezzo, dallo stesso Result in memoria che |
+| `to_dxf` | func | `snapbend/io/dxf.py:87` | Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti |
+| `to_json` | func | `snapbend/io/dxf.py:122` | Scrive su file il JSON del pezzo, dallo stesso Result in memoria che |
 | `_to_loose` | func | `snapbend/flat/tabs.py:170` | Island `island` is not a part: its outer, its inners and the closed |
 | `to_topo_result` | func | `snapbend/io/dxf.py:26` | Traduce `flat` in un Result passando da topo.load_geometry() + |
 | `_track_length` | func | `snapbend/flat/detect.py:90` | Lunghezza di una spezzata: somma delle corde. |
@@ -215,13 +216,13 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `widen_gaps` | func | `snapbend/flat/clearance.py:250` | Every local minimum of the distance between the cuts of a part brought to |
 | `_windows` | func | `snapbend/flat/tabs.py:39` | {island index: (host index, window)}: the island is a cluster whose outer |
 | `_write_entity` | func | `snapbend/flat/detect.py:926` | I dati dell'entità nell'overlay, sotto `<tipo>_entities`. La piega no: è |
-| `_write_flange_quotes` | func | `snapbend/io/dxf.py:292` |  |
-| `_write_meta_block` | func | `snapbend/io/dxf.py:378` |  |
-| `write_part_dxf` | func | `snapbend/io/dxf.py:167` | Esporta un pezzo su un unico file a LIVELLI impilati in VERTICALE |
-| `_write_reference_lines` | func | `snapbend/io/dxf.py:386` | Disegna il contorno PIENO (prima del margine) — non solo due lati |
-| `write_section_dxf` | func | `snapbend/io/dxf.py:129` | Esporta la vista in sezione (Fase 3.3/3.4, MAP.md D31): il contorno |
-| `_write_section_view_entities` | func | `snapbend/io/dxf.py:258` | Disegna la vista in sezione come linee/archi diretti, traslati di |
-| `_write_text_lines` | func | `snapbend/io/dxf.py:362` |  |
+| `_write_flange_quotes` | func | `snapbend/io/dxf.py:325` |  |
+| `_write_meta_block` | func | `snapbend/io/dxf.py:411` |  |
+| `write_part_dxf` | func | `snapbend/io/dxf.py:200` | Esporta un pezzo su un unico file a LIVELLI impilati in VERTICALE |
+| `_write_reference_lines` | func | `snapbend/io/dxf.py:419` | Disegna il contorno PIENO (prima del margine) — non solo due lati |
+| `write_section_dxf` | func | `snapbend/io/dxf.py:162` | Esporta la vista in sezione (Fase 3.3/3.4, MAP.md D31): il contorno |
+| `_write_section_view_entities` | func | `snapbend/io/dxf.py:291` | Disegna la vista in sezione come linee/archi diretti, traslati di |
+| `_write_text_lines` | func | `snapbend/io/dxf.py:395` |  |
 
 ## Duplicate names
 
@@ -532,23 +533,24 @@ _snapbend/io_
 
 No module-level function or class.
 
-#### `snapbend/io/dxf.py` — 421 lines
+#### `snapbend/io/dxf.py` — 454 lines
 
 _snapbend/io/dxf.py_
 
 - `to_topo_result(flat: 'FlatGeometry')` — L26 — Traduce `flat` in un Result passando da topo.load_geometry() +
-- `to_dxf(flat: 'FlatGeometry', path: str, annotate: bool=True, show_margin_reference: bool=False)` — L54 — Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti
-- `to_json(flat: 'FlatGeometry', path: str, grade: Optional[str]=None, quantity: Optional[int]=None, extra=None)` — L89 — Scrive su file il JSON del pezzo, dallo stesso Result in memoria che
-- `write_section_dxf(section: 'Section', quotes: List['FlangeQuote'], path: str, quote_clearance: float=8.0, annotate: bool=True)` — L129 — Esporta la vista in sezione (Fase 3.3/3.4, MAP.md D31): il contorno
-- `write_part_dxf(flat: 'FlatGeometry', path: str, section_flat: Optional['FlatGeometry']=None, quotes: Optional[List['FlangeQuote']]=None, thickness: Optional[float]=None, include_header: bool=False, quote_clearance: float=8.0, margin: float=20.0)` — L167 — Esporta un pezzo su un unico file a LIVELLI impilati in VERTICALE
-- `_entities_bbox(entities: List[Dict[str, Any]])` — L236 — Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`)
-- `_write_section_view_entities(doc_out, entities: List[Dict[str, Any]], dx: float, dy: float, layer: str='SectionView') -> None` — L258 — Disegna la vista in sezione come linee/archi diretti, traslati di
-- `_write_flange_quotes(doc_out, quotes: List['FlangeQuote'], thickness: float, clearance: float) -> None` — L292
-- `_meta_lines(label: str, meta: Dict[str, Any], bends: Optional[List[Any]]=None) -> List[str]` — L329
-- `_bend_lines(bends: List[Any]) -> List[str]` — L339 — Una riga per piega nell'header — gli stessi numeri che dice
-- `_write_text_lines(doc_out, lines: List[str], x0: float, y0: float, layer: str='Notes') -> None` — L362
-- `_write_meta_block(doc_out, result, label: str, meta: Dict[str, Any], bends: Optional[List[Any]]=None) -> None` — L378
-- `_write_reference_lines(doc_out, reference_entities: List[Dict[str, Any]]) -> None` — L386 — Disegna il contorno PIENO (prima del margine) — non solo due lati
+- `_check_cutouts(flat: 'FlatGeometry', result) -> None` — L60 — Every contour of `flat.cutouts` is one closed contour, strictly inside the
+- `to_dxf(flat: 'FlatGeometry', path: str, annotate: bool=True, show_margin_reference: bool=False)` — L87 — Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti
+- `to_json(flat: 'FlatGeometry', path: str, grade: Optional[str]=None, quantity: Optional[int]=None, extra=None)` — L122 — Scrive su file il JSON del pezzo, dallo stesso Result in memoria che
+- `write_section_dxf(section: 'Section', quotes: List['FlangeQuote'], path: str, quote_clearance: float=8.0, annotate: bool=True)` — L162 — Esporta la vista in sezione (Fase 3.3/3.4, MAP.md D31): il contorno
+- `write_part_dxf(flat: 'FlatGeometry', path: str, section_flat: Optional['FlatGeometry']=None, quotes: Optional[List['FlangeQuote']]=None, thickness: Optional[float]=None, include_header: bool=False, quote_clearance: float=8.0, margin: float=20.0)` — L200 — Esporta un pezzo su un unico file a LIVELLI impilati in VERTICALE
+- `_entities_bbox(entities: List[Dict[str, Any]])` — L269 — Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`)
+- `_write_section_view_entities(doc_out, entities: List[Dict[str, Any]], dx: float, dy: float, layer: str='SectionView') -> None` — L291 — Disegna la vista in sezione come linee/archi diretti, traslati di
+- `_write_flange_quotes(doc_out, quotes: List['FlangeQuote'], thickness: float, clearance: float) -> None` — L325
+- `_meta_lines(label: str, meta: Dict[str, Any], bends: Optional[List[Any]]=None) -> List[str]` — L362
+- `_bend_lines(bends: List[Any]) -> List[str]` — L372 — Una riga per piega nell'header — gli stessi numeri che dice
+- `_write_text_lines(doc_out, lines: List[str], x0: float, y0: float, layer: str='Notes') -> None` — L395
+- `_write_meta_block(doc_out, result, label: str, meta: Dict[str, Any], bends: Optional[List[Any]]=None) -> None` — L411
+- `_write_reference_lines(doc_out, reference_entities: List[Dict[str, Any]]) -> None` — L419 — Disegna il contorno PIENO (prima del margine) — non solo due lati
 
 ### `snapbend/model/`
 
@@ -558,7 +560,7 @@ _snapbend/model_
 
 No module-level function or class.
 
-#### `snapbend/model/geometry.py` — 236 lines
+#### `snapbend/model/geometry.py` — 285 lines
 
 _snapbend/model/geometry.py_
 
@@ -570,7 +572,7 @@ _snapbend/model/geometry.py_
 - `order_meta(grade: Optional[str], quantity: int) -> Dict[str, Any]` — L101 — I dati d'ordine di un generatore per `.meta` (MAP.md D96): il grado del
 - `swap_xy(entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]` — L117 — Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il
 - **class** `FlatGeometry` — L151 — Sviluppo piano di una forma sviluppabile — output di Cone.develop() /
-  - methods: `to_topo_result`, `to_json`, `to_dxf`
+  - methods: `add_hole`, `add_inner`, `_add_cutout`, `to_topo_result`, `to_json`, `to_dxf`
 
 #### `snapbend/model/section.py` — 428 lines
 

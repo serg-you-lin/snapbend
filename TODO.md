@@ -9,16 +9,11 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S8 — One mechanism for features on a generated part** (section
-  "Feature sul pezzo generato"): decide with Federico how a feature is added
-  to a `FlatGeometry` and the names (`add_hole`/`add_inner` were placeholders);
-  settle first the conflict with "Fuori scope" (a hole at a customer's
-  coordinate was topo/pippo's job). No code before the decision.
 - [ ] **S9 — Corner chamfers and radii on the flat pattern** (section
-  "Futuribili"), on the S8 mechanism; the net flange width goes in `meta`
+  "Futuribili"), on the D101 mechanism; the net flange width goes in `meta`
   beside `width`.
 - [ ] **S10 — Boxes, bends on more axes** (section "Parcheggiato — Fase
-  4/5"), with corner notches/reliefs on the S8 mechanism.
+  4/5"), with corner notches/reliefs on the D101 mechanism.
 - [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
   pattern"): the consumer script on the real file, then the K items of
   "K-factor da script".
@@ -53,15 +48,9 @@ when done, together with the item in its section.
 
 ## Feature sul pezzo generato (Federico, 19 Dec 2026)
 
-Federico: holes, inners, chamfers, corner notches for boxes may be one
-extension, not separate APIs ("dico io, non lo so"): to decide in S8.
+One mechanism, decided in MAP.md D101; holes and inners are done
+(`FlatGeometry.add_hole` / `add_inner`).
 
-- [ ] **Holes and inners added by the caller.** Today done by mutating
-  `flat.entities` by hand (works: `role` `hole` / `inner`). Real API to decide.
-- [ ] **Conflict to settle.** "Fuori scope" says a hole at a customer's
-  coordinate is topo/pippo downstream (`topo.inject()`), while a corner
-  chamfer is snapbend completing its own geometry. Does one mechanism cover
-  both, or does the line stay?
 - [ ] **Corner chamfers/radii** and **box corner notches**: the items in
   "Futuribili" and "Parcheggiato — Fase 4/5" (S9, S10).
 
@@ -111,13 +100,15 @@ raises every K by the same `delta_k = target / (t * sum(angles in rad))`;
 shifts the geometry beyond each bend by `angle * t * delta_k`; rewrites K and
 BD in the texts. Only bend lines parallel to X, stretch only in Y.
 
-- [ ] **The consumer script is the prototype of a stretcher (MAP.md D100)**:
-  K of each bend from the drawing's information, or from the profile, else `None`;
-  then one measure over all bends, or one bend alone.
-- [ ] **The consumer script** rebuilds `stratch_2.py` on top of D98: reads
-  `THICKNESS=` and the `BEND ... A R K BD` texts, calls `bend_stretch` and
-  `change_length` per bend line, rewrites K and BD. The shop script holds client
-  paths and part codes: rewrite, never copy; it stays outside git.
+- [ ] **The stretcher prototype (MAP.md D100)** is written, outside git:
+  `_debug/2026-12-24_snapbend_stretcher/stretcher.py`. It reads `THICKNESS=`
+  and the `BEND ... A R K BD` texts (a K not written is `None`), takes one
+  measure over all bends, mm on single bends or a new K on single bends, and
+  rewrites K and BD. Open: Federico tries it on real parts; then K from the
+  profile (section "K-factor da script").
+- [ ] **A text lying on the line** is not moved by `change_length` when it
+  makes the part longer, while the bend line goes by half (when shorter, both
+  go by half). The prototype puts the BEND texts back by itself.
 - [ ] **A `Hole` crossed by the line** keeps its `diameter`, no longer true
   (it is bridged into a slot). Decide what it becomes when a real case has
   one.
@@ -629,12 +620,9 @@ genera — diverso dal caso "foro nella posizione che dice il cliente"
 
 ## Fuori scope (di un altro layer, non "non deciso")
 
-- [ ] Fori/altre feature sul pezzo, in posizione decisa dal disegno
-  cliente — resta compito di `topo`/pippo a valle
-  (`topo.inject()` esiste già per questo). Principio che li separa dai
-  tre sopra: uno smusso d'angolo è `snapbend` che completa la SUA propria
-  geometria generata; un foro a una coordinata del cliente è pippo che
-  aggiunge qualcosa che `snapbend` non ha motivo di conoscere.
+- [ ] Choosing which holes a part needs and where, from the customer's
+  drawing: the caller's job (pippo). Putting them on the development is
+  snapbend's, `add_hole` / `add_inner` (MAP.md D101).
 - [ ] Traduttore quote INTERNE ↔ mezzeria — proposto e ritirato da
   Federico stesso, resta qui solo perché banale da aggiungere se serve.
 - [x] ~~Reverse engineering pieghe da un DXF cliente senza `.bnc`~~ —
