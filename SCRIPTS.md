@@ -30,6 +30,7 @@ Quelli che generano il DXF richiedono topo installato a fianco
 | `14_invalid_inner.py` | `snapbend.flat.detect_flat(min_inner_distance=…)`, `Invalid` | contorni interni che non vanno bene (MAP.md D76, D77): un inner a meno di N mm dall'outer (soglia del chiamante, default `None`) diventa un `Invalid` sul layer `Invalid`, non un foro, area netta invariata; un anello che tocca l'outer (la vaschetta con le sue quattro pieghe) non è un inner e le pieghe tornano lette. Pezzo costruito con `topo.geometry`, scrive `output/14_invalid_inner.dxf` e `output/14_vaschetta.dxf` |
 | `15_cono_a_settori_json.py` | `Cone(split=2, faceted=True)`, `FlatGeometry.to_dxf`, `.to_json` | cono in due metà a settori piani: scrive DXF di taglio e JSON dei metadati (D82); la `quantity` del JSON esce `× split` da sola (D83). Scrive in `_debug/`, fuori dal repo |
 | `16_add_cutouts.py` | `FlatGeometry.add_hole`, `.add_inner` | holes and a slot added to a generated L (D101): positions quoted on the bent part, carried onto the development by `FlatFlange.position()`; then a hole off the part, refused. Writes to `_debug/`, outside the repo |
+| `17_corners.py` | `FlatGeometry.chamfer_corners`, `.round_corners` | the corners of an L chamfered, rounded, or one flange each way (D102), with the net width of the two free edges. Writes to `_debug/`, outside the repo |
 
 ## Generatori — non sono script di esplorazione
 

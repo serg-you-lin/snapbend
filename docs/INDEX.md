@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`35` modules · `175` module-level functions · `28` classes · `6628` lines of code.
+`36` modules · `179` module-level functions · `28` classes · `6793` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -64,6 +64,8 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_contours` | func | `snapbend/drawing/sections.py:59` | (contorno, cluster_ref) per ogni outer, inner e curva chiusa in loose. |
 | `_count_bends` | func | `snapbend/flat/detect.py:357` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
 | `_cut` | func | `snapbend/flat/change_length.py:105` | (piece, side) for each piece of `seg` in its order: side +1 beyond the |
+| `cut_corners` | func | `snapbend/model/corners.py:24` | Replaces corners of the outer with a chamfer whose legs are `size`, or with |
+| `_cut_one` | func | `snapbend/model/corners.py:67` |  |
 | `Cylinder` | class | `snapbend/core/cylinder.py:81` |  |
 | `DashPattern` | class | `snapbend/flat/trim.py:25` | Misure del tratteggio di una piega: `head` sul primo capo, `tail` |
 | `deduction_din6935` | func | `snapbend/rules/deduction.py:91` | Accorciamento di piega con K stimato DIN 6935 (scorciatoia di |
@@ -95,6 +97,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_entities_bbox` | func | `snapbend/io/dxf.py:269` | Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`) |
 | `_entity` | func | `snapbend/drawing/sections.py:87` | Segmento nativo di topo -> entità dello schema di `read_section()` |
 | `estimate_k_factor` | func | `snapbend/core/bend.py:84` | Stima un K-factor di partenza da materiale + rapporto R/T, secondo la |
+| `_exploded` | func | `snapbend/model/corners.py:54` | The outer with every polygon turned into its sides. |
 | `export_part` | func | `snapbend/human_layer.py:66` | Esporta un pezzo su un UNICO file DXF a livelli (Fase 3, MAP.md D32): |
 | `external_flanges_to_centerline` | func | `snapbend/rules/deduction.py:167` | Converte l'intero elenco di flange (come lo si passerebbe a |
 | `external_to_centerline_deduction` | func | `snapbend/rules/deduction.py:99` | Converte un accorciamento riferito alle quote esterne (come nei .bnc |
@@ -140,6 +143,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_mid` | func | `snapbend/rules/read_section.py:127` |  |
 | `_mode` | func | `snapbend/flat/clearance.py:39` | `spline` when every primitive is a clamped non-rational B-spline (it is |
 | `_mode` | func | `snapbend/rules/read_section.py:374` | Il valore più frequente (entro 1e-3); con `weights`, quello di peso totale maggiore. |
+| `_net_widths` | func | `snapbend/model/corners.py:124` | How much straight edge is left at the free edge of the first and of the |
 | `_normalize_features` | func | `snapbend/flat/detect.py:63` | Normalizza l'argomento `features` di detect_flat() in un set di stringhe. |
 | `officina_file` | func | `snapbend/rules/officina.py:36` | Un file dentro la cartella officina, se c'è una cartella officina e il file esiste. |
 | `officina_folder` | func | `snapbend/rules/officina.py:27` | La cartella officina scelta con `set_officina`; None se nessuna. |
@@ -560,7 +564,16 @@ _snapbend/model_
 
 No module-level function or class.
 
-#### `snapbend/model/geometry.py` — 285 lines
+#### `snapbend/model/corners.py` — 138 lines
+
+_snapbend/model/corners.py_
+
+- `cut_corners(flat: 'FlatGeometry', size: float, corners: Optional[Sequence[Point]], rounded: bool) -> None` — L24 — Replaces corners of the outer with a chamfer whose legs are `size`, or with
+- `_exploded(outer: List[Dict[str, Any]]) -> List[Dict[str, Any]]` — L54 — The outer with every polygon turned into its sides.
+- `_cut_one(edges: List[Dict[str, Any]], corner: Point, size: float, rounded: bool, bend_ends: List[Point]) -> List[Dict[str, Any]]` — L67
+- `_net_widths(flat: 'FlatGeometry', edges: List[Dict[str, Any]]) -> Dict[str, float]` — L124 — How much straight edge is left at the free edge of the first and of the
+
+#### `snapbend/model/geometry.py` — 312 lines
 
 _snapbend/model/geometry.py_
 
@@ -572,7 +585,7 @@ _snapbend/model/geometry.py_
 - `order_meta(grade: Optional[str], quantity: int) -> Dict[str, Any]` — L101 — I dati d'ordine di un generatore per `.meta` (MAP.md D96): il grado del
 - `swap_xy(entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]` — L117 — Riflette la geometria lungo la diagonale y=x (scambia gli assi X/Y) — il
 - **class** `FlatGeometry` — L151 — Sviluppo piano di una forma sviluppabile — output di Cone.develop() /
-  - methods: `add_hole`, `add_inner`, `_add_cutout`, `to_topo_result`, `to_json`, `to_dxf`
+  - methods: `add_hole`, `add_inner`, `chamfer_corners`, `round_corners`, `_add_cutout`, `to_topo_result`, `to_json`, `to_dxf`
 
 #### `snapbend/model/section.py` — 428 lines
 
@@ -688,7 +701,8 @@ Which `snapbend` modules each module imports — "what works with what". Modules
 | `snapbend/flat/trim.py` | `snapbend.flat.model` |
 | `snapbend/human_layer.py` | `snapbend.core.bend` · `snapbend.io.dxf` · `snapbend.model.geometry` · `snapbend.model.section` · `snapbend.rules.deduction` |
 | `snapbend/io/dxf.py` | `snapbend.flat` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.model.geometry` · `snapbend.model.section` |
-| `snapbend/model/geometry.py` | `snapbend.io.dxf` |
+| `snapbend/model/corners.py` | `snapbend.model.geometry` |
+| `snapbend/model/geometry.py` | `snapbend.io.dxf` · `snapbend.model.corners` |
 | `snapbend/model/section.py` | `snapbend.core.bend` · `snapbend.io.dxf` · `snapbend.model.geometry` · `snapbend.rules.deduction` |
 | `snapbend/rules/deduction.py` | `snapbend.rules.officina` |
 | `snapbend/rules/read_section.py` | `snapbend.rules.officina` |

@@ -2300,3 +2300,19 @@ read stays open in `TODO.md`.
   the explicit role of the contour around it, and the generators label the
   edge "outer". `to_topo_result` no longer passes "outer" on: topo finds the
   outermost contour by position.
+
+### D102 — chamfers and radii on the corners of the development (24 Dec 2026)
+- `FlatGeometry.chamfer_corners(size)` / `round_corners(radius)`, the D101
+  mechanism applied to the outer: all the corners, or the ones given as points.
+  Points and not indices: they mean the same after a previous cut and with
+  either `orientation`. The body is `model/corners.py`, pure math.
+- The net width, asked for on 11 Sep, is two numbers in `meta`,
+  `net_width_first` and `net_width_last`: the straight edge left at each of the
+  two free edges, which may be cut differently. **Claude's reading** of
+  "the width really cut", to be confirmed by Federico. Written only after a
+  cut and only on a bent part; `width` stays the full one.
+- Refused, with the part untouched: a cut that reaches a bend line (the line
+  would end off the part) and one longer than what is left of a side. A cut
+  exactly as long is good: two radii of half the width round the whole end.
+- Only corners between two straight sides. The smooth cone has an arc at
+  every corner and is refused; open in `TODO.md`.

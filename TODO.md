@@ -9,9 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S9 — Corner chamfers and radii on the flat pattern** (section
-  "Futuribili"), on the D101 mechanism; the net flange width goes in `meta`
-  beside `width`.
 - [ ] **S10 — Boxes, bends on more axes** (section "Parcheggiato — Fase
   4/5"), with corner notches/reliefs on the D101 mechanism.
 - [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
@@ -51,8 +48,11 @@ when done, together with the item in its section.
 One mechanism, decided in MAP.md D101; holes and inners are done
 (`FlatGeometry.add_hole` / `add_inner`).
 
-- [ ] **Corner chamfers/radii** and **box corner notches**: the items in
-  "Futuribili" and "Parcheggiato — Fase 4/5" (S9, S10).
+- [ ] **Box corner notches**: the item in "Parcheggiato — Fase 4/5" (S10).
+- [ ] **Corners of the smooth cone** (MAP.md D102): a line meets an arc there,
+  `chamfer_corners` / `round_corners` refuse it. To do when a real case asks.
+- [ ] **`export_part` takes no features** (MAP.md D101, D102): it develops the
+  part inside, so holes and corners cannot be added before it writes.
 
 ## K-factor da script (Federico, 19 Dec 2026)
 
@@ -584,18 +584,11 @@ Deciso da Federico: senza un pippo anche rudimentale, `snapbend` come
 generatore+lettore è già in uno stato completo per quello che è (173
 test verdi, calibrazione unificata D45, `docs/API.md`/`ARCHITECTURE.md`
 scritti) — non è bloccato in attesa di pippo, pippo è un consumatore a
-parte. Questi tre restano lavoro VERO di `snapbend`, non rimandati a un
+parte. Questi restano lavoro VERO di `snapbend`, non rimandati a un
 altro repo, perché modificano/estendono la geometria che `snapbend` stesso
 genera — diverso dal caso "foro nella posizione che dice il cliente"
 (quello sì resta di topo/pippo a valle, vedi sotto):
 
-- [ ] **Smussi/raggi ai 4 angoli dello sviluppo** — già prassi
-  d'officina, `snapbend` oggi genera sempre spigoli vivi. Sostituisce il
-  vecchio bullet "raggio sugli spigoli del contorno esterno" (era
-  segnato "non deciso" — ora deciso: qui). Conseguenza diretta: la
-  **larghezza netta** della flangia vista dall'alto (quella che si
-  taglia davvero) non è più semplicemente `width` una volta smussati gli
-  angoli — va esposta in `meta` accanto a `width`, non lasciata implicita.
 - [ ] **Convertitore da profilo strutturale standard (angolare/U) a
   `Section`** — quando un angolare o un U a catalogo nella misura giusta
   non si trova/non si compra, l'officina lo piega da lamiera invece —

@@ -498,6 +498,31 @@ flat.add_hole((u, 60), 9).add_hole((u, 140), 9)
 flat.to_dxf("bracket.dxf")
 ```
 
+**Corners of the outer** (MAP.md D102; no topo needed):
+
+- **`.chamfer_corners(size, corners=None) -> FlatGeometry`** — a chamfer,
+  `size` mm along each of the two sides.
+- **`.round_corners(radius, corners=None) -> FlatGeometry`** — an arc of
+  `radius` tangent to the two sides.
+
+`corners` are points in the coordinates of `entities` (within 0.01 mm);
+`None` is every corner, and only on an outer still as generated. Both
+**mutate** the object and return it. On a bent part they write in `meta`
+`net_width_first` and `net_width_last`: the straight edge left at the free edge
+of the first and of the last flange; `width` stays the full one.
+
+**Raises** `ValueError`, leaving the object as it was: `size` not positive and
+finite; a point that is not a corner between two straight sides (a smooth
+cone has an arc at every corner); a cut longer than what is left of a side, or
+that reaches a bend line.
+
+```python
+flat.chamfer_corners(10)                                   # all four
+end = flat.meta["total_length"]
+other.chamfer_corners(10, corners=[(0, 0), (0, 200)])      # first flange
+other.round_corners(30, corners=[(end, 0), (end, 200)])    # last flange
+```
+
 ### `polar_point`
 
 ```python

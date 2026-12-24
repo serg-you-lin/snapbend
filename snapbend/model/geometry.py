@@ -217,6 +217,33 @@ class FlatGeometry:
             raise ValueError("an inner contour needs at least one entity.")
         return self._add_cutout(entities, "inner")
 
+    def chamfer_corners(
+        self, size: float, corners: Optional[List[Tuple[float, float]]] = None,
+    ) -> "FlatGeometry":
+        """
+        Chamfers corners of the outer, `size` mm along each side (MAP.md
+        D102). `corners` are points in the coordinates of `entities`; `None`
+        is every corner, and only on an outer still as generated. Mutates and
+        returns this object; on a bent part writes `net_width_first` and
+        `net_width_last` in `meta`.
+
+        Raises ValueError, and changes nothing, if a point is not a corner
+        between two straight sides, or the cut is longer than a side or
+        reaches a bend line.
+        """
+        from .corners import cut_corners
+        cut_corners(self, size, corners, rounded=False)
+        return self
+
+    def round_corners(
+        self, radius: float, corners: Optional[List[Tuple[float, float]]] = None,
+    ) -> "FlatGeometry":
+        """Like `chamfer_corners()`, with an arc of `radius` tangent to the
+        two sides."""
+        from .corners import cut_corners
+        cut_corners(self, radius, corners, rounded=True)
+        return self
+
     def _add_cutout(self, entities: List[Dict[str, Any]], role: str) -> "FlatGeometry":
         cutout = [{**entity, "role": role} for entity in entities]
         self.entities.extend(cutout)
