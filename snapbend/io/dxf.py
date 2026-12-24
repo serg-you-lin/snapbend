@@ -31,7 +31,9 @@ def to_topo_result(flat: "FlatGeometry"):
 
     The role "outer" is not passed on: topo gives an inner the explicit role
     of the contour around it, so an inner would come out as "outer"; without
-    it the outermost contour is the outer by position (MAP.md D101).
+    it the outermost contour is the outer by position (MAP.md D101). The
+    `cutouts` are not read back but added to the result, like on any part
+    (`snapbend.flat.add_hole` / `add_inner`, MAP.md D103).
     """
     try:
         import topo
@@ -42,46 +44,28 @@ def to_topo_result(flat: "FlatGeometry"):
             "(pip install -e <percorso a topo>)."
         ) from exc
 
+    added = {id(e) for cutout in flat.cutouts for e in cutout}
     doc = topo.load_geometry(
-        [{**e, "role": None} if e.get("role") == "outer" else e for e in flat.entities],
+        [{**e, "role": None} if e.get("role") == "outer" else e
+         for e in flat.entities if id(e) not in added],
         source_path=flat.label,
     )
-    from ..flat import detect_flat
+    from ..flat import add_hole, add_inner, detect_flat
     result = detect_flat(doc, features="all", label=flat.label)
     if not result.is_valid:
         raise ValueError(
             f"FlatGeometry '{flat.label}' non valido dopo heal(): "
             + " ".join(result.errors)
         )
-    _check_cutouts(flat, result)
-    return result
-
-
-def _check_cutouts(flat: "FlatGeometry", result) -> None:
-    """
-    Every contour of `flat.cutouts` is one closed contour, strictly inside the
-    part and apart from the others (MAP.md D101). Without this a hole off the
-    part becomes a second part, and an open contour is dropped in silence.
-    """
-    import topo
-
-    if not flat.cutouts:
-        return
-    # the part is the largest cluster: a cutout off the part is a cluster too
-    part = topo.to_shapely(max(result.clusters, key=lambda c: c.outer.area).outer)
-    shapes = []
     for i, cutout in enumerate(flat.cutouts):
-        where = f"FlatGeometry '{flat.label}': cutouts[{i}] ({cutout[0]['role']})"
-        read = topo.heal(topo.load_geometry([{**e, "role": None} for e in cutout])).faces()
-        if len(read.clusters) != 1 or read.clusters[0].inners or read.loose:
-            raise ValueError(f"{where} is not one closed contour.")
-        shape = topo.to_shapely(read.clusters[0].outer)
-        if not part.contains_properly(shape):
-            raise ValueError(f"{where} is not wholly inside the part.")
-        for j, other in enumerate(shapes):
-            if shape.intersects(other):
-                raise ValueError(f"{where} touches or overlaps cutouts[{j}].")
-        shapes.append(shape)
+        try:
+            if cutout[0]["role"] == "hole":
+                add_hole(result, cutout[0]["center"], 2.0 * cutout[0]["radius"])
+            else:
+                add_inner(result, cutout)
+        except ValueError as exc:
+            raise ValueError(f"FlatGeometry '{flat.label}': cutouts[{i}]: {exc}") from exc
+    return result
 
 
 def to_dxf(

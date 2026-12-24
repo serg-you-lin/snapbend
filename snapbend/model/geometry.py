@@ -231,8 +231,8 @@ class FlatGeometry:
         between two straight sides, or the cut is longer than a side or
         reaches a bend line.
         """
-        from .corners import cut_corners
-        cut_corners(self, size, corners, rounded=False)
+        from .corners import cut_flat_geometry
+        cut_flat_geometry(self, size, corners, rounded=False)
         return self
 
     def round_corners(
@@ -240,8 +240,8 @@ class FlatGeometry:
     ) -> "FlatGeometry":
         """Like `chamfer_corners()`, with an arc of `radius` tangent to the
         two sides."""
-        from .corners import cut_corners
-        cut_corners(self, radius, corners, rounded=True)
+        from .corners import cut_flat_geometry
+        cut_flat_geometry(self, radius, corners, rounded=True)
         return self
 
     def _add_cutout(self, entities: List[Dict[str, Any]], role: str) -> "FlatGeometry":
@@ -261,9 +261,10 @@ class FlatGeometry:
         topo.load_geometry() + snapbend.flat.detect_flat() — stesso contratto
         di qualsiasi altra sorgente topo (DXF, PDF, ...).
 
-        Raises ValueError if a contour of `cutouts` is not one closed
-        contour, is not wholly inside the part, or touches the edge or
-        another cutout (MAP.md D101). `to_dxf` and `to_json` go through here.
+        The `cutouts` are applied by `snapbend.flat.add_hole` / `add_inner`:
+        ValueError if one is not a closed contour, is not wholly inside the
+        part, or touches the edge or another cut (MAP.md D101, D103). `to_dxf`
+        and `to_json` go through here.
         """
         from ..io.dxf import to_topo_result
         return to_topo_result(self)

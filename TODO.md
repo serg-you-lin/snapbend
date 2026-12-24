@@ -45,8 +45,8 @@ when done, together with the item in its section.
 
 ## Feature sul pezzo generato (Federico, 19 Dec 2026)
 
-One mechanism, decided in MAP.md D101; holes and inners are done
-(`FlatGeometry.add_hole` / `add_inner`).
+One mechanism, decided in MAP.md D101 and D103 (the same on a part read from a
+file).
 
 - [ ] **Box corner notches**: the item in "Parcheggiato — Fase 4/5" (S10).
 - [ ] **Corners of the smooth cone** (MAP.md D102): a line meets an arc there,
@@ -195,7 +195,37 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
   are splines with a 0.002 mm radius, not corners. Federico, 18 Dec: decided
   with a real case, not now.
 
+## A DXF written and read back (24 Dec 2026)
+
+- [ ] **A DXF written and read back changes area.** Found on 24 Dec 2026 with no
+  edit at all: `detect_flat`, `topo_dxf.to_dxf`, `detect_flat` again gives as many
+  parts but another area on 3 of the 125 valid test drawings (346186 → 387818
+  mm² on two, 300566 → 427236 on one). Cause not looked for: to find out first
+  whether a cut is lost in writing or read differently.
+
 ## Richieste a topo
+
+- [ ] **`topo.geometry.gap` never returns on two circles concentric but for the
+  rounding.** `gap([CircleSeg(center=(-1018, 165.6), radius=50)],
+  [CircleSeg(center=(-1018, 165.6 + 1.1e-13), radius=5)])`: no answer in 15 s;
+  with the same centre, or around the origin, 5 ms. The stack is in `_distinct`
+  → `_stretch` → `holds` → `_foot`. Why: a washer in a real DXF is this case.
+  Who uses it: `snapbend.flat` (`topo_gaps.near`), which now avoids it when
+  the borders are far apart; it can still hang when `min_inner_distance` is
+  wider than the ring. Test case: the two circles above → 45.0.
+
+- [ ] **Replacing a contour of a `Cluster`.** Putting a new `Contour` in the
+  place of an old one, outer or inner, with the `parent` of the contours nested
+  in it re-linked. Why: the tree is the cluster's own structure, and a caller
+  that forgets the parents gets a wrong one in silence (`widen_gaps` did). Who
+  uses it: `snapbend.flat.edit`, today `common.replace_contours`. Test case: an
+  outer with an inner at depth 1 and one at depth 2; the first replaced → the
+  second has the new one as `parent`.
+- [ ] **Writing in the overlay of a `Cluster` that has none.** `cluster.overlay`
+  is `None` until someone creates it, so every writer checks first. Who uses it:
+  `detect_flat`, `add_hole`, `add_tabs`, today `topo_gaps.ensure_overlay`. Test
+  case: a healed square, an item added under "holes" with one call →
+  `cluster.features("holes")` has it.
 
 - [ ] **Header fields in `to_json`/`save_json`.** Today the only hook is
   `extra(cluster) -> dict`, written inside each cluster; there is no way to

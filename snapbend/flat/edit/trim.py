@@ -1,6 +1,6 @@
 """
-snapbend/flat/trim.py
----------------------
+snapbend/flat/edit/trim.py
+--------------------------
 Tratteggio delle linee di piega: la piega si disegna a tratti invece che
 intera — un tratto attaccato a ogni capo, tratti centrali, vuoti uguali. La
 geometria del tratteggio è di topo (`topo.geometry.dash_line`, topo MAP.md
@@ -18,7 +18,7 @@ from typing import Callable, Optional, Union
 
 import topo
 
-from .model import BendingLine
+from ..model import BendingLine
 
 
 @dataclass(frozen=True)

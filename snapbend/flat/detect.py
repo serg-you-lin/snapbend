@@ -25,19 +25,13 @@ from .model import (
 )
 from .holes import is_threaded_hole
 from .thresholds import HOLE_DIAMETER_THRESHOLD
+from .topo_gaps import ensure_overlay, near
 
 # Tolleranza per raggruppare le bending line collineari in un'unica piega
 # logica. Era `_BENDING_GROUP_TOLERANCE` su `Cluster.summary` prima del
 # refactor detect-overlay — `describe_features()` ha preso il posto di quella
 # property (MAP.md D8, D44).
 _BENDING_GROUP_TOLERANCE = 0.1
-
-
-def _ensure_overlay(cluster: topo.Cluster) -> topo.Overlay:
-    """`cluster.overlay`, creandolo alla prima scrittura."""
-    if cluster.overlay is None:
-        cluster.overlay = topo.Overlay()
-    return cluster.overlay
 
 
 # Ruoli che detect_flat() sa collocare come feature di un cluster. Un proxy con un
@@ -97,9 +91,6 @@ _ROLE_TO_HOLE_TYPE = {
 }
 
 
-_TOUCH_EPS = 1e-6   # mm — rumore di `topo.geometry.gap`: "tocca" è distanza <= questo, mai == 0
-
-
 def _release_touching_rings(result: topo.Result) -> None:
     """
     Un `inner` senza ruolo che tocca l'outer non è un contorno interno del
@@ -116,7 +107,7 @@ def _release_touching_rings(result: topo.Result) -> None:
         for ring in list(cluster.inners):
             if ring.depth != 1 or ring.role != topo.model.ContourRole.INNER:
                 continue
-            if topo.geometry.gap(ring, cluster.outer).distance > _TOUCH_EPS:
+            if near(ring, cluster.outer) is None:
                 continue
             cluster.inners.remove(ring)
             for inner in cluster.inners:
@@ -219,11 +210,11 @@ def _mark_invalid_inners(result: topo.Result, min_distance: float) -> None:
         for inner in cluster.inners:
             gap = None
             if inner.depth == 1 and inner.role == topo.model.ContourRole.INNER:
-                gap = topo.geometry.gap(inner, cluster.outer)
+                gap = near(inner, cluster.outer, min_distance)
             if gap is None or gap.distance >= min_distance:
                 kept.append(inner)
                 continue
-            _ensure_overlay(cluster).add("invalid", Invalid(
+            ensure_overlay(cluster).add("invalid", Invalid(
                 role=INVALID, segments=list(inner.segments), styles=list(inner.styles or []),
                 reason=REASON_INNER_TOO_CLOSE, distance=gap.distance,
             ))
@@ -348,7 +339,7 @@ def _in_void(cluster: topo.Cluster, point) -> bool:
     """
     if not cluster.outer.contains(point):
         return True
-    if any(v.contains(point) for name in ("holes", "invalid") for v in cluster.features(name)):
+    if any(v.contains(point) for v in cluster.overlay_voids):
         return True
     depths = [i.depth for i in cluster.inners if i.contains(point)]
     return bool(depths) and max(depths) % 2 == 1
@@ -525,7 +516,7 @@ def _detect_labeled(result: topo.Result) -> None:
             # assegnato da role_rules diventa un Hole a prescindere dai
             # `features` richiesti (D15).
             if inner.role in _LABELED_HOLE_ROLES:
-                _ensure_overlay(cluster).add("holes", _labeled_hole_from_contour(inner))
+                ensure_overlay(cluster).add("holes", _labeled_hole_from_contour(inner))
                 continue
 
             if inner.role == topo.model.ContourRole.UNKNOWN or topo.model.is_structural_role(inner.role):
@@ -741,7 +732,7 @@ def _promote_geometric_holes(cluster: topo.Cluster,
             continue
         hole = promoted.get(id(c))
         if hole is not None:
-            _ensure_overlay(cluster).add("holes", hole)
+            ensure_overlay(cluster).add("holes", hole)
         else:
             new_inners.append(c)
     cluster.inners = new_inners
@@ -849,7 +840,7 @@ def _handle_engrave_open(proxy: topo.model.OpenCurve, result: topo.Result) -> bo
     if proxy.cluster_ref is None:
         return False
     cluster = result.clusters[proxy.cluster_ref]
-    _ensure_overlay(cluster).add(
+    ensure_overlay(cluster).add(
         "engrave_lines", _engraving_from_open(proxy, cluster_label=cluster.label)
     )
     return True
@@ -863,13 +854,13 @@ def _handle_engrave_closed_loose(proxy, result: topo.Result) -> bool:
     if proxy.cluster_ref is None:
         return False
     cluster = result.clusters[proxy.cluster_ref]
-    _ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
+    ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
         proxy, cluster_label=cluster.label))
     return True
 
 
 def _handle_engrave_closed(inner, cluster: topo.Cluster) -> None:
-    _ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
+    ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
         inner, cluster_label=cluster.label))
 
 
@@ -908,7 +899,7 @@ def _assign_to_part(ce: ClassifiedEntity, result: topo.Result) -> bool:
     owners = [c for c in result.clusters if _belongs_to_cluster(ce, c)]
     for cluster in sorted(owners, key=lambda c: topo.to_shapely(c.outer).area)[:1]:
         if work_type == "bending":
-            _ensure_overlay(cluster).add(
+            ensure_overlay(cluster).add(
                 "bending_lines", _bending_line_from_data(ce.data, cluster.label)
             )
 
@@ -932,7 +923,7 @@ def _write_entity(ce: ClassifiedEntity, cluster: topo.Cluster) -> None:
     work_type = ce.work_type.lower()
     if work_type == "bending":
         return
-    _ensure_overlay(cluster).add(f"{work_type}_entities", {
+    ensure_overlay(cluster).add(f"{work_type}_entities", {
         **ce.data,
         "confidence": ce.confidence,
         "source":     ce.source,

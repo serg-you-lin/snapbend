@@ -1,35 +1,181 @@
 """
 snapbend/model/corners.py
 -------------------------
-Chamfers and radii on the corners of a generated development (MAP.md D102):
-the body of `FlatGeometry.chamfer_corners()` / `.round_corners()`. Pure math on
-the dicts of `entities`, no topo.
+A corner between two straight sides cut with a chamfer or an arc (MAP.md D102,
+D103). Pure math, no topo: the same calculation serves a generated part
+(`FlatGeometry`, dicts) and a read one (`snapbend.flat.edit.corners`, topo
+primitives). Each caller hands over the sides of its ring as pairs of points
+and puts the answer back into its own kind of edges with `splice()`.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .geometry import FlatGeometry
 
 Point = Tuple[float, float]
+Side = Tuple[Point, Point]
 
 # How far from the real corner the caller's point may be, in mm.
-_CORNER_TOL = 0.01
+CORNER_TOL = 0.01
 _EPS = 1e-9
 
 
-def cut_corners(
+@dataclass(frozen=True)
+class CornerArc:
+    """Angles in degrees, as in the "arc" of `FlatGeometry.entities`."""
+    center: Point
+    radius: float
+    start_angle: float
+    end_angle: float
+    ccw: bool
+
+
+@dataclass(frozen=True)
+class CornerCut:
+    """
+    The cut of one corner of a ring that runs head to tail.
+
+    before, after: index of the side arriving at the corner and of the one leaving
+    corner:        the corner as drawn
+    start, end:    where the cut leaves `before` and where it meets `after`
+    arc:           the arc from `start` to `end`; None for a chamfer
+    keep_before, keep_after: False when the cut takes the whole side
+    """
+    before: int
+    after: int
+    corner: Point
+    start: Point
+    end: Point
+    arc: Optional[CornerArc]
+    keep_before: bool
+    keep_after: bool
+
+
+def has_corner(sides: Sequence[Optional[Side]], corner: Point) -> bool:
+    """`corner` is where a straight side ends and the next one starts."""
+    return _find(sides, corner) is not None
+
+
+def cut_corner(
+    sides: Sequence[Optional[Side]], corner: Point, size: float, rounded: bool,
+    bends: Sequence[Side] = (),
+) -> CornerCut:
+    """
+    The cut at `corner` of a closed ring: a chamfer with legs `size`, or an arc of
+    radius `size` tangent to the two sides.
+
+    `sides` are the edges of the ring head to tail, None for a curve. Raises
+    ValueError if `corner` is not between two straight sides, if the cut is
+    longer than a side, or if it reaches one of the `bends`.
+    """
+    check_size(size)
+    where = f"corner ({corner[0]:.3f}, {corner[1]:.3f})"
+    found = _find(sides, corner)
+    if found is None:
+        raise ValueError(f"{where} is not a corner between two straight sides.")
+    before, after = found
+    p = sides[before][1]
+    far = (sides[before][0], sides[after][1])
+    lengths = [math.dist(p, q) for q in far]
+    a, b = [((q[0] - p[0]) / d, (q[1] - p[1]) / d) for q, d in zip(far, lengths)]
+    cross = a[0] * b[1] - a[1] * b[0]
+    if abs(cross) < 1e-6:
+        raise ValueError(f"{where}: the two sides are in line, there is no corner to cut.")
+    angle = math.atan2(abs(cross), a[0] * b[0] + a[1] * b[1])
+
+    setback = size / math.tan(angle / 2.0) if rounded else size
+    if setback > min(lengths) + _EPS:
+        raise ValueError(
+            f"{where}: the cut takes {setback:.3f} mm of a side that has {min(lengths):.3f} left.")
+    if any(_enters(bend, p, a, b, cross, setback) for bend in bends):
+        raise ValueError(f"{where}: the cut reaches a bend line.")
+
+    start = (p[0] + a[0] * setback, p[1] + a[1] * setback)
+    end = (p[0] + b[0] * setback, p[1] + b[1] * setback)
+    arc = None
+    if rounded:
+        reach = size / math.sin(angle / 2.0) / math.hypot(a[0] + b[0], a[1] + b[1])
+        center = (p[0] + (a[0] + b[0]) * reach, p[1] + (a[1] + b[1]) * reach)
+        first = math.degrees(math.atan2(start[1] - center[1], start[0] - center[0]))
+        # the arc bulges towards the corner: it turns against the angle a -> b
+        ccw = cross < 0
+        sweep = 180.0 - math.degrees(angle)
+        arc = CornerArc(center, size, first, first + (sweep if ccw else -sweep), ccw)
+    # a side eaten whole by its two corners disappears (a fully rounded end)
+    return CornerCut(before, after, p, start, end, arc,
+                     lengths[0] - setback > _EPS, lengths[1] - setback > _EPS)
+
+
+def splice(edges: Sequence[Any], cut: CornerCut, joint: Any,
+           resized: Callable[[Any, Optional[Point], Optional[Point]], Any]) -> List[Any]:
+    """
+    The ring `edges` with `joint` (the chamfer or the arc) in place of the
+    corner. `resized(edge, start, end)` gives a copy of a straight edge with
+    a new start or a new end (None: as it was).
+    """
+    out: List[Any] = []
+    for k, edge in enumerate(edges):
+        if k == cut.before:
+            out += [resized(edge, None, cut.start)] if cut.keep_before else []
+            out.append(joint)
+        elif k == cut.after:
+            out += [resized(edge, cut.end, None)] if cut.keep_after else []
+        else:
+            out.append(edge)
+    return out
+
+
+def check_size(size: float) -> None:
+    if not (math.isfinite(size) and size > 0):
+        raise ValueError(f"the corner size must be a positive number, got {size!r}.")
+
+
+def _find(sides: Sequence[Optional[Side]], corner: Point) -> Optional[Tuple[int, int]]:
+    arriving = [k for k, s in enumerate(sides) if s and math.dist(s[1], corner) <= CORNER_TOL]
+    leaving = [k for k, s in enumerate(sides) if s and math.dist(s[0], corner) <= CORNER_TOL]
+    if len(arriving) != 1 or len(leaving) != 1 or arriving == leaving:
+        return None
+    return arriving[0], leaving[0]
+
+
+def _enters(bend: Side, p: Point, a: Point, b: Point, cross: float, setback: float) -> bool:
+    """`bend` has a stretch, or an end on a side, in the triangle cut off at
+    `p` between the directions `a` and `b`."""
+    def local(q: Point) -> Point:
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        return (dx * b[1] - dy * b[0]) / cross, (a[0] * dy - a[1] * dx) / cross
+
+    (s0, t0), (s1, t1) = local(bend[0]), local(bend[1])
+    low, high = 0.0, 1.0
+    # inside the triangle: s >= 0, t >= 0, s + t <= setback, each clips the stroke
+    for v0, v1 in ((s0 + _EPS, s1 + _EPS), (t0 + _EPS, t1 + _EPS),
+                   (setback - _EPS - s0 - t0, setback - _EPS - s1 - t1)):
+        if v0 < 0 and v1 < 0:
+            return False
+        if v0 < 0:
+            low = max(low, v0 / (v0 - v1))
+        elif v1 < 0:
+            high = min(high, v0 / (v0 - v1))
+    return low <= high
+
+
+# ---------------------------------------------------------------------------
+# On a generated part
+# ---------------------------------------------------------------------------
+
+def cut_flat_geometry(
     flat: "FlatGeometry", size: float, corners: Optional[Sequence[Point]], rounded: bool,
 ) -> None:
     """
-    Replaces corners of the outer with a chamfer whose legs are `size`, or with
-    an arc of radius `size`. On any error `flat` is left as it was.
+    The body of `FlatGeometry.chamfer_corners()` / `.round_corners()`. On any
+    error `flat` is left as it was.
     """
-    if not (math.isfinite(size) and size > 0):
-        raise ValueError(f"the corner size must be a positive number, got {size!r}.")
+    check_size(size)
     outer = [e for e in flat.entities if e.get("role") == "outer"]
     if corners is None:
         if len(outer) != 1 or outer[0]["type"] != "polygon":
@@ -38,10 +184,11 @@ def cut_corners(
         corners = outer[0]["points"]
 
     edges = _exploded(outer)
-    bend_ends = [tuple(e[k]) for e in flat.entities if e.get("role") == "bending"
-                 for k in ("start", "end")]
+    bends = [(e["start"], e["end"]) for e in flat.entities if e.get("role") == "bending"]
     for corner in corners:
-        edges = _cut_one(edges, corner, size, rounded, bend_ends)
+        sides = [(e["start"], e["end"]) if e["type"] == "line" else None for e in edges]
+        cut = cut_corner(sides, corner, size, rounded, bends)
+        edges = splice(edges, cut, _joint(cut), _resized)
 
     # the new outer takes the place of the old one, before the bend lines
     first = next(i for i, e in enumerate(flat.entities) if e.get("role") == "outer")
@@ -64,61 +211,16 @@ def _exploded(outer: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return edges
 
 
-def _cut_one(
-    edges: List[Dict[str, Any]], corner: Point, size: float, rounded: bool,
-    bend_ends: List[Point],
-) -> List[Dict[str, Any]]:
-    where = f"corner ({corner[0]:.3f}, {corner[1]:.3f})"
-    sides = [(i, key) for i, e in enumerate(edges) if e["type"] == "line"
-             for key in ("start", "end") if math.dist(e[key], corner) <= _CORNER_TOL]
-    if len(sides) != 2:
-        raise ValueError(f"{where} is not a corner between two straight sides of the outer.")
+def _resized(edge: Dict[str, Any], start: Optional[Point], end: Optional[Point]) -> Dict[str, Any]:
+    return {**edge, "start": start or edge["start"], "end": end or edge["end"]}
 
-    (i, key_i), (j, key_j) = sides
-    p = edges[i][key_i]
-    far = [edges[k]["end" if key == "start" else "start"] for k, key in sides]
-    lengths = [math.dist(p, q) for q in far]
-    a, b = [((q[0] - p[0]) / d, (q[1] - p[1]) / d) for q, d in zip(far, lengths)]
-    cross = a[0] * b[1] - a[1] * b[0]
-    angle = math.atan2(abs(cross), a[0] * b[0] + a[1] * b[1])
-    if abs(cross) < 1e-6:
-        raise ValueError(f"{where}: the two sides are in line, there is no corner to cut.")
 
-    setback = size / math.tan(angle / 2.0) if rounded else size
-    if setback > min(lengths) + _EPS:
-        raise ValueError(
-            f"{where}: the cut takes {setback:.3f} mm of a side that has {min(lengths):.3f} left.")
-    for end in bend_ends:
-        dx, dy = end[0] - p[0], end[1] - p[1]
-        s, t = (dx * b[1] - dy * b[0]) / cross, (a[0] * dy - a[1] * dx) / cross
-        if s >= -_EPS and t >= -_EPS and s + t < setback - _EPS:
-            raise ValueError(f"{where}: the cut reaches a bend line.")
-
-    pa = (p[0] + a[0] * setback, p[1] + a[1] * setback)
-    pb = (p[0] + b[0] * setback, p[1] + b[1] * setback)
-    result = []
-    for k, edge in enumerate(edges):
-        if k not in (i, j):
-            result.append(edge)
-            continue
-        side = 0 if k == i else 1
-        # a side eaten whole by its two corners disappears (a fully rounded end)
-        if lengths[side] - setback > _EPS:
-            result.append({**edge, (key_i, key_j)[side]: (pa, pb)[side]})
-    if not rounded:
-        result.append({"type": "line", "start": pa, "end": pb, "role": "outer"})
-        return result
-    reach = size / math.sin(angle / 2.0) / math.hypot(a[0] + b[0], a[1] + b[1])
-    center = (p[0] + (a[0] + b[0]) * reach, p[1] + (a[1] + b[1]) * reach)
-    start = math.degrees(math.atan2(pa[1] - center[1], pa[0] - center[0]))
-    # the arc bulges towards the corner: it turns against the angle a -> b
-    ccw = cross < 0
-    sweep = 180.0 - math.degrees(angle)
-    result.append({
-        "type": "arc", "center": center, "radius": size, "start_angle": start,
-        "end_angle": start + (sweep if ccw else -sweep), "ccw": ccw, "role": "outer",
-    })
-    return result
+def _joint(cut: CornerCut) -> Dict[str, Any]:
+    if cut.arc is None:
+        return {"type": "line", "start": cut.start, "end": cut.end, "role": "outer"}
+    return {"type": "arc", "center": cut.arc.center, "radius": cut.arc.radius,
+            "start_angle": cut.arc.start_angle, "end_angle": cut.arc.end_angle,
+            "ccw": cut.arc.ccw, "role": "outer"}
 
 
 def _net_widths(flat: "FlatGeometry", edges: List[Dict[str, Any]]) -> Dict[str, float]:

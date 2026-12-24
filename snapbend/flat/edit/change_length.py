@@ -1,6 +1,6 @@
 """
-snapbend/flat/change_length.py
-------------------------------
+snapbend/flat/edit/change_length.py
+-----------------------------------
 A flat pattern made longer or shorter across a line (MAP.md D98, D100): the
 part is cut along the line and everything on its left moves rigidly. Longer:
 where a curve crossed the line a straight bridge joins the two sides. Shorter:
@@ -18,6 +18,8 @@ import math
 from typing import Iterable, List, Optional, Tuple
 
 import topo
+
+from .common import replace_contours
 
 _ON_LINE = 1e-6    # mm — a point closer to the line is on it
 _JOIN = 1e-6       # mm — two piece ends closer than this are one point
@@ -281,13 +283,8 @@ def _stretch_item(item, line: _Line, region: list):
 
 
 def _stretch_contours(contours: Iterable, line: _Line, region: list) -> dict:
-    """{id(old): new} for the contours of a cluster, parents re-linked to the
-    new ones (outer first: a parent is always shallower)."""
-    new: dict = {}
-    for c in sorted(contours, key=lambda c: c.depth):
-        parent = new.get(id(c.parent), c.parent) if c.parent is not None else None
-        new[id(c)] = _stretch_curve(c, line, region, True, parent=parent)
-    return new
+    """{id(old): new} for the contours of a cluster (`replace_contours`)."""
+    return {id(c): _stretch_curve(c, line, region, True) for c in contours}
 
 
 def _shift_rendered(rendered, line: _Line, share: float):
@@ -372,8 +369,7 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
     texts = [_shift_text(t, line) for t in result.texts]
 
     for cluster, (new, overlay) in zip(result.clusters, clusters):
-        cluster.outer = new[id(cluster.outer)]
-        cluster.inners = [new[id(c)] for c in cluster.inners]
+        replace_contours(cluster, new)
         for name, items in overlay.items():
             cluster.overlay.attach(name, items)
     result.loose = loose

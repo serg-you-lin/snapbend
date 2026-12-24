@@ -107,14 +107,14 @@ class TestRefused(unittest.TestCase):
     def test_not_inside_the_part(self):
         for name, x in (("outside", 300), ("across the edge", 0), ("tangent", 5)):
             with self.subTest(name):
-                self.check(profile().add_hole((x, 50), 10), r"cutouts\[0\] \(hole\) is not wholly inside")
+                self.check(profile().add_hole((x, 50), 10), r"cutouts\[0\].*not wholly inside")
         self.check(profile().add_inner(rectangle(0, 20, 10, 60)), "not wholly inside")
 
     def test_larger_than_the_part(self):
         self.check(profile().add_inner(rectangle(-50, -50, 400, 400)), "not wholly inside")
 
     def test_touching_or_nested(self):
-        self.check(profile().add_hole((20, 50), 10).add_hole((24, 50), 10), r"cutouts\[1\].*cutouts\[0\]")
+        self.check(profile().add_hole((20, 50), 10).add_hole((24, 50), 10), r"cutouts\[1\].*touches or overlaps")
         self.check(profile().add_hole((20, 50), 10).add_hole((20, 50), 10), "touches or overlaps")
         self.check(profile().add_inner(rectangle(60, 20, 90, 60)).add_hole((75, 40), 5), "touches or overlaps")
 

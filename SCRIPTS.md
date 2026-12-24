@@ -31,6 +31,7 @@ Quelli che generano il DXF richiedono topo installato a fianco
 | `15_cono_a_settori_json.py` | `Cone(split=2, faceted=True)`, `FlatGeometry.to_dxf`, `.to_json` | cono in due metà a settori piani: scrive DXF di taglio e JSON dei metadati (D82); la `quantity` del JSON esce `× split` da sola (D83). Scrive in `_debug/`, fuori dal repo |
 | `16_add_cutouts.py` | `FlatGeometry.add_hole`, `.add_inner` | holes and a slot added to a generated L (D101): positions quoted on the bent part, carried onto the development by `FlatFlange.position()`; then a hole off the part, refused. Writes to `_debug/`, outside the repo |
 | `17_corners.py` | `FlatGeometry.chamfer_corners`, `.round_corners` | the corners of an L chamfered, rounded, or one flange each way (D102), with the net width of the two free edges. Writes to `_debug/`, outside the repo |
+| `18_edit_read_part.py` | `snapbend.flat.add_hole`, `.add_inner`, `.chamfer_corners`, `.round_corners` | the same operations on a flat pattern read from a DXF (D103): before and after in two files, then a hole over another, refused. Writes to `_debug/`, outside the repo |
 
 ## Generatori — non sono script di esplorazione
 

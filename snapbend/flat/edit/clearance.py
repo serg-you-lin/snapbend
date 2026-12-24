@@ -1,6 +1,6 @@
 """
-snapbend/flat/clearance.py
---------------------------
+snapbend/flat/edit/clearance.py
+-------------------------------
 Widening of the gaps between cuts that are narrower than the process allows:
 the material between two cuts must hold, and a slot must be wide enough to be
 cut (MAP.md D92). The minima of the distance are topo's
@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Set, Tuple
 
 import topo
+
+from .common import check_positive, replace_contours
 
 _MARGIN = 1e-3     # mm past the minimum: the minimum slides while it is widened
 _MAX_ROUNDS = 60   # a body squeezed from two sides never converges: stop and report
@@ -222,7 +224,7 @@ def _widen_cluster(result: topo.Result, cluster, min_gap: float) -> None:
     for k in sorted(touched):
         src, body = sources[k], bodies[k]
         if k <= len(cluster.inners):
-            cluster.inners[k - 1] = dataclasses.replace(src, segments=body.segments)
+            replace_contours(cluster, {id(src): dataclasses.replace(src, segments=body.segments)})
         else:
             coll, idx, item = voids[k - 1 - len(cluster.inners)]
             fields = {"segments": body.segments}
@@ -273,8 +275,7 @@ def widen_gaps(result: topo.Result, min_gap: float) -> topo.Result:
     `cluster.overlay`) and returns it. Raises `ValueError` if `min_gap` is
     not a finite number > 0.
     """
-    if not isinstance(min_gap, (int, float)) or not math.isfinite(min_gap) or min_gap <= 0:
-        raise ValueError(f"widen_gaps(): min_gap must be a finite number > 0, got {min_gap!r}")
+    check_positive("widen_gaps", "min_gap", min_gap)
     for cluster in result.clusters:
         _widen_cluster(result, cluster, float(min_gap))
     return result

@@ -1,6 +1,6 @@
 """
-snapbend/flat/tabs.py
----------------------
+snapbend/flat/edit/tabs.py
+--------------------------
 Tabs (micro-joints) that keep an island in its window: the cut is
 interrupted, so a part inside a hole of another part does not fall (MAP.md
 D93). The strips and the opening of the cuts are topo's
@@ -19,6 +19,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import topo
 from topo.tools.strips import Facing, Link, link, open_boundaries
+
+from ..topo_gaps import ensure_overlay
+from .common import check_positive
 
 _JOIN = 1e-3   # mm — two ends of the opened cuts closer than this are one point
 
@@ -196,10 +199,9 @@ def _merge(result: topo.Result, host: int, island: int, depth_shift: int, parent
             inner.parent = parent
         target.inners.append(inner)
     if source.overlay is not None:
-        target.overlay = target.overlay or topo.Overlay()
         for name in source.overlay.names():
             for item in source.features(name):
-                target.overlay.add(name, item)
+                ensure_overlay(target).add(name, item)
     for thing in [*result.loose, *result.texts]:
         if getattr(thing, "cluster_ref", None) == island:
             thing.cluster_ref = host
@@ -258,8 +260,7 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     or `min_size` is not a finite number (> 0, >= 0) or `count` is not an
     int >= 1.
     """
-    if not isinstance(width, (int, float)) or not math.isfinite(width) or width <= 0:
-        raise ValueError(f"add_tabs(): width must be a finite number > 0, got {width!r}")
+    check_positive("add_tabs", "width", width)
     if not isinstance(count, int) or count < 1:
         raise ValueError(f"add_tabs(): count must be an int >= 1, got {count!r}")
     if not isinstance(min_size, (int, float)) or not math.isfinite(min_size) or min_size < 0:

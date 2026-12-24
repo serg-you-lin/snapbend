@@ -477,15 +477,17 @@ installato (messaggio esplicito, `pip install -e <path a topo>`).
   positive finite number or `center` is not finite.
 - **`.add_inner(entities) -> FlatGeometry`** — one closed contour, role
   `inner`, in the schema of `entities` (`line`, `arc`, `circle`, `polygon`,
-  `spline`, `ellipse`); the dicts are copied. A circle given here is read by
-  `detect_flat`, which makes it a hole below its diameter threshold.
+  `spline`, `ellipse`); the dicts are copied. A circle given here stays an
+  inner contour.
   **Raises** `ValueError` if the list is empty.
 
 Both take the coordinates of `entities` (with `orientation="vertical"` the
 development runs along Y), **mutate** the object (`entities` and `cutouts`)
 and return it, so the calls can be chained.
 
-The position is checked on export, by `to_topo_result()`, `to_dxf()` and
+They are applied, and the position checked, on export (by
+`snapbend.flat.add_hole` / `add_inner`, the functions for a part read from a
+file), by `to_topo_result()`, `to_dxf()` and
 `to_json()`: **`ValueError`**, naming the index in `cutouts`, if a contour is
 not one closed contour, is not wholly inside the part, or touches the edge or
 another cutout. A hole on a bend line is accepted: the caller decides.
@@ -924,6 +926,49 @@ result = detect_flat(doc, "all")
 (bend,) = result.clusters[0].features("bending_lines")
 (row,) = bend_stretch([90], thickness=2.0, total=1.5)
 change_length(result, bend.start, bend.end, row.by)
+```
+
+### `add_hole`, `add_inner`
+
+```python
+snapbend.flat.add_hole(result, center: tuple[float, float], diameter: float) -> Result
+snapbend.flat.add_inner(result, contour: list[dict] | list[segment]) -> Result
+```
+
+A round hole, or one closed inner contour, added to a part already read (D103).
+`contour` is in the schema of `topo.load_geometry` (roles are ignored) or is a
+list of topo primitives, as `topo.geometry.rectangle` returns. The part is the
+one the shape lies in; an island before the part around its window. A hole is a
+`Hole` at any diameter (`source="labeled"`), an inner stays an inner even if it
+is a circle.
+
+**Mutates** `result` (`overlay["holes"]`, `inners`) and returns it.
+**Raises** `ValueError`, with `result` untouched: a diameter not finite or not
+> 0, a contour not closed or more than one, a shape not wholly inside a part, or
+one that touches or overlaps another cut (a countersink counts with its outer
+diameter). A hole on a bend line is accepted.
+
+### `chamfer_corners`, `round_corners`
+
+```python
+snapbend.flat.chamfer_corners(result, size: float, corners: list[tuple[float, float]]) -> Result
+snapbend.flat.round_corners(result, radius: float, corners: list[tuple[float, float]]) -> Result
+```
+
+The corners at the given points (within 0.01 mm), of an outer or of an inner
+contour, cut with a chamfer of `size` along each side or an arc of `radius`
+(D103). `corners` is required: a drawing has many, which ones is the caller's.
+A corner that points into the material is filled.
+
+**Mutates** `result` (the contours; inners re-linked) and returns it.
+**Raises** `ValueError`, with `result` untouched even when only one point is
+wrong: not a corner between two straight sides, a cut longer than what is left
+of a side, another cut, another edge or a bend line in the way.
+
+```python
+result = detect_flat(topo_dxf.load_dxf("part.dxf"), "all")
+chamfer_corners(result, 10, corners=[(0, 0), (0, 200)])
+add_hole(result, (25, 40), 9)
 ```
 
 ### `add_tabs`

@@ -2316,3 +2316,35 @@ read stays open in `TODO.md`.
   exactly as long is good: two radii of half the width round the whole end.
 - Only corners between two straight sides. The smooth cone has an arc at
   every corner and is refused; open in `TODO.md`.
+
+### D103 — the same operations on a part read from a file, one implementation each (Federico, 24 Dec 2026)
+Federico: do it on read flat patterns too, "uniformiamo quanto più possibile
+astraendo dove si può".
+- `snapbend.flat.add_hole`, `add_inner`, `chamfer_corners`, `round_corners` on a
+  `Result`, beside `change_length` and `add_tabs`: they mutate and return it, and
+  leave it untouched on an error.
+- **Holes and inners: one code, the one on the `Result`.** A generated part
+  records them (`cutouts`) and `to_topo_result` applies them with the same
+  functions; the check written for D101 in `io/dxf.py` is gone. So a circle
+  given to `add_inner` now stays an inner in both cases: the caller's word wins.
+- **Corners: one calculation, `model/corners.py`,** pure math on pairs of points,
+  so a generated part still needs no topo. The dicts and the topo primitives each
+  have a thin layer that puts the answer back.
+- On a read part the corners must be named: a drawing has many (notches,
+  reliefs), "all" would be wrong. Inner contours have corners too.
+- `flat/edit/` holds the operations that change a read part (these four,
+  `change_length`, `add_tabs`, `widen_gaps`, `trim_bending_lines`,
+  `clip_bending_lines`); the rest of `flat/` reads and never imports from it
+  (`tests/test_index.py`: `gen_index` only knows the first level). A first
+  version had the shared helpers in one `cluster_edit.py`, imported by the
+  reading too: Federico, "mi puzza". It mixed two things, now apart:
+  `edit/common.py` (voids, checks, replacing contours) and `topo_gaps.py`, what
+  is topo's to have and is deleted when topo has it.
+- **Fault closed**: `widen_gaps` left the contours nested in a moved one with
+  the old one as `parent`.
+- **Fault closed: `detect_flat` never returned on a washer** whose two circles
+  are concentric but for the rounding (centres 1e-13 mm apart, away from the
+  origin). It is topo's `gap`; `topo_gaps.near` now asks for it only when the
+  borders are close. Asked to topo.
+- Measured on the 132 test drawings (125 valid): 224 holes and 386 corners, every area as
+  expected; no golden moved.
