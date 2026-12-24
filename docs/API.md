@@ -737,6 +737,11 @@ snapbend.flat.describe_features(cluster) -> dict
 snapbend.flat.part_fields(*, grade="N/D", thickness_mm="N/D", quantity=1, extra=None) -> Callable
 ```
 
+**Reading back a file written by `to_dxf`**: load it with
+`topo_dxf.load_dxf(path, skip_layers=topo_dxf.SKIP_LAYERS)`. Dimensions and
+texts are written as plain lines on the layer `Annotation`; read as geometry,
+the lines that touch a part change its contour and its area.
+
 - **`detect_flat`** — l'unico ingresso (D78). Prende il `topo.Document`, fa
   `topo.heal(doc, is_structural=snapbend.flat.is_structural).faces()` e poi le
   lane. `max_gap`, `label`, `source_file` sono le opzioni di

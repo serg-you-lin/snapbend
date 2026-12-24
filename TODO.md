@@ -195,14 +195,6 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
   are splines with a 0.002 mm radius, not corners. Federico, 18 Dec: decided
   with a real case, not now.
 
-## A DXF written and read back (24 Dec 2026)
-
-- [ ] **A DXF written and read back changes area.** Found on 24 Dec 2026 with no
-  edit at all: `detect_flat`, `topo_dxf.to_dxf`, `detect_flat` again gives as many
-  parts but another area on 3 of the 125 valid test drawings (346186 → 387818
-  mm² on two, 300566 → 427236 on one). Cause not looked for: to find out first
-  whether a cut is lost in writing or read differently.
-
 ## Richieste a topo
 
 - [ ] **`topo.geometry.gap` never returns on two circles concentric but for the
