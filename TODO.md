@@ -9,8 +9,6 @@ Open work split into independent sessions, in the suggested order. Each one
 starts from this list; details live in the section it points to. Delete it here
 when done, together with the item in its section.
 
-- [ ] **S10 — Boxes, bends on more axes** (section "Parcheggiato — Fase
-  4/5"), with corner notches/reliefs on the D101 mechanism.
 - [ ] **S11 — Stretch of a flat pattern** (section "Stretch of a flat
   pattern"): the consumer script on the real file, then the K items of
   "K-factor da script".
@@ -27,28 +25,14 @@ when done, together with the item in its section.
   **Frozen** (Federico, 23 Dec 2026): no access to the CAM for about two
   weeks, resume around 6 Jan 2027.
 
-## Trial of topo 1.2, branch `topo-update-tree` (MAP.md D106, D107)
+## Found on 26 Dec 2026
 
-- [ ] **Merge into `main` only when topo 1.2 is out** and `update_tree()` takes
-  the same contour twice ("Richieste a topo"): then the `expectedFailure` of
-  `tests/flat/test_tree.py` becomes a plain test, and the `try` in `add_inner`
-  goes if nothing can raise there any more.
-- [ ] **A hole drawn on two layers** (holes and cut) is taken from the area
-  twice, before D106 too: a labeled `Hole` and an inner that are one circle.
-- [ ] **A hole tangent to the outer: Federico decides** (it would reopen D76).
-  Measured: `_release_touching_rings` puts it in `loose` as one unknown
-  circle, so it is not cut, the area keeps it as material, and the only trace
-  is topo's `crossing` warning; a countersink becomes a plain hole; what lay
-  in the circle rises to depth 1 and is counted as a void. The rule was made
-  for a ring of bend lines, whose sides are all straight. Proposal: release
-  only the rings made of straight sides alone; a ring with an arc stays an
-  inner of the part, and is a hole or an `Invalid` like any other.
-- [ ] **`widen_gaps` with a `min_gap` the part has no room for** pushes an inner
-  out of the outer: a 40x40 window in an 80x80 part, `min_gap=45`. Before D106
-  in silence, now `ValueError` from `update_tree()` with the part half
-  changed. It should refuse, or stop with `gap-too-narrow`.
-- [ ] **`topo_gaps.near`**: its way round the `gap` that never returned is no
-  longer needed (topo 1.1.3, D380; checked, 45.0 in 5 ms).
+- [ ] **A hole that crosses the edge** (half in, half out) is read as a second
+  part, a disc, with only topo's `crossing` warning. Measured: a 100x100 square
+  and a circle of radius 10 centred 5 mm inside the edge → two clusters, 10000 and
+  314.2. The one tangent to the edge is `Invalid` (MAP.md D110).
+- [ ] **`14_invalid_inner.py` does not run**: it calls `topo_dxf.to_dxf(result,
+  doc, ...)`, which now takes `result` alone.
 
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
@@ -60,31 +44,26 @@ when done, together with the item in its section.
   (Federico, 23 Dec 2026): a text inside a frame, whose letter counters (the
   9s and 0s) become islands that fall out without tabs.
 
-## JSON dei pezzi generati (MAP.md D82, D83, D96)
-
-- [ ] Un campo in testata che dica "generato da snapbend" (oggi `source_format` è `geometry`,
-  vocabolario di topo). `topo.save_json` non accetta campi in testata (`extra` è per
-  cluster): chiesto a topo, vedi "Richieste a topo".
-
 ## Feature sul pezzo generato (Federico, 19 Dec 2026)
 
 One mechanism, decided in MAP.md D101 and D103 (the same on a part read from a
 file).
 
-- [ ] **Box corner notches**: the item in "Parcheggiato — Fase 4/5" (S10).
 - [ ] **Corners of the smooth cone** (MAP.md D102): a line meets an arc there,
   `chamfer_corners` / `round_corners` refuse it. To do when a real case asks.
 - [ ] **`export_part` takes no features** (MAP.md D101, D102): it develops the
   part inside, so holes and corners cannot be added before it writes.
 
+## `BentPanel` (MAP.md D105)
+
+- [ ] When a real case asks: walls not at 90° (hopper, the walls become
+  trapezoids), a lip folded outwards, a third flange, a flange on the end of a
+  wall (rivet tab: a tree, no longer a star), `inside_sum`.
+- [ ] **Options by name only in the public functions** (MAP.md D104), as topo
+  D175. Positional calls to change outside: trubend-officina, one call.
+
 ## K-factor da script (Federico, 19 Dec 2026)
 
-- [ ] **One K concept for every bend (MAP.md D97).** Today `Bend(k_factor=...)`
-  inside `BentProfile` is silently ignored: `Calibration.deduction_detail` takes
-  no K, while faceted `Cone`/`Cylinder` honour `facet_k_factor` with
-  `rule="esplicito"` (`resolve_facet_bend`). Make `BentProfile` honour
-  `Bend.k_factor` the same way, one ladder: measured > explicit K > K per
-  material > DIN 6935, as `resolve_facet_bend` does for the facets.
 - [ ] **`inside_sum` on faceted `Cone`/`Cylinder` crashes** (`TypeError`: K is
   `None`), before D97 too. "Inside dimensions, radius 0" has no clear meaning
   for a facet chord: ask Federico what it should do (an error that says so,
@@ -217,51 +196,6 @@ mm shorter than this folder's EV30 (241.243): other inputs or another program.
   reporting needs a rule saying which corner is a tip, and smoother's tips
   are splines with a 0.002 mm radius, not corners. Federico, 18 Dec: decided
   with a real case, not now.
-
-## Richieste a topo
-
-- [ ] **`Cluster.update_tree()` on the same contour twice: before 1.2.**
-  Topo D387 keeps the `ValueError` because "no reading gives such a pair". One
-  does: a hole drawn twice, once on the holes layer (role `hole`, structural)
-  and once on the cut layer. `heal().faces()` gives both, one nested in the
-  other (depths 1 and 2, warning `closed-touch`); `update_tree()` on that
-  untouched cluster raises. So `detect_flat` stops on a part it read, if there
-  is an island in it. What: no error, the tree of the reading. That tree is
-  itself in doubt: the area is 40000, as if there were no hole. Test case: a
-  200x200 square and a circle radius 10, plus the same circle with role
-  `hole`, `heal(is_structural=...)`, `faces()`, `update_tree()`. In snapbend:
-  the `expectedFailure` of `tests/flat/test_tree.py`.
-- [ ] **Writing in the overlay of a `Cluster` that has none.** `cluster.overlay`
-  is `None` until someone creates it, so every writer checks first. Who uses it:
-  `detect_flat`, `add_hole`, `add_tabs`, today `topo_gaps.ensure_overlay`. Test
-  case: a healed square, an item added under "holes" with one call →
-  `cluster.features("holes")` has it.
-
-- [ ] **Header fields in `to_json`/`save_json`.** Today the only hook is
-  `extra(cluster) -> dict`, written inside each cluster; there is no way to
-  add a field to the file header. Why: a JSON written by
-  `snapbend.io.dxf.to_json` should say it was generated by snapbend (today
-  `source_format` is `geometry`, topo's vocabulary), and that is a fact of
-  the file, not of each part. Who uses it: `FlatGeometry.to_json` (D82, D96).
-  Test case: `Cylinder(outer_diameter=150, height=500, thickness=2).develop()`
-  → `to_json` with a header field `{"generator": "snapbend"}` → the field
-  is in the top-level object, not in `clusters[0]`.
-
-- [ ] **Closed rings from `open_boundaries`.** After `open_boundaries(links)`
-  the opened chains and the strips' sides close into the cuts left between
-  the strips, but topo gives no public join of open chains into rings (only
-  the private `regions._chain`). Who uses it: `snapbend.flat.add_tabs`
-  (D93), which has its own `_join_rings`; smoother re-heals its entities
-  instead. Test case: `tests/flat/test_tabs.py`, a 120x80 window with a 70x40
-  island and 4 tabs → 4 closed rings, total area 6620.
-- [ ] **`gaps` is slow on a spline with a triple control point.** The
-  hourglass of smoother's test panel (24 control points, a sharp tip made
-  of one point written three times): `topo.geometry.gaps(curve, within=2)`
-  takes 9.7 s; the same curve with the tip as one point takes 0.11 s. Same
-  result (one minimum, 0.5 mm). Who uses it: `snapbend.flat.widen_gaps`,
-  which measures each moved curve with itself every round. Test case: the
-  `_hourglass` of `tests/flat/test_clearance.py` with the triple point put
-  back (see its docstring).
 
 ## Richieste dai consumer (MAP.md D71)
 
@@ -599,11 +533,6 @@ ingresso `read_section()`'s `centerline_segments`/`angles`/
 
 ## Parcheggiato — Fase 4/5
 
-- [ ] Scatole / pieghe su più assi (modello "a stella" — logica nuova
-  per l'incrocio delle flange agli spigoli; usa la stessa formula
-  generica già in `bend.py`/`deduction.py`, `calibration="default"`,
-  zero dati misurati richiesti per partire — vedi MAP.md
-  "formula generica prima" D36/D39).
 - [ ] Info di piega (angolo ≠ 90°) nei DXF TruBend — dove sta quando si
   reimporta.
 

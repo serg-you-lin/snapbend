@@ -15,6 +15,71 @@ dello sviluppo (`model`) → pipeline di comodo (`human_layer`).
 
 ## Generatori — `snapbend.core`
 
+### `Sheet`, `FlatSheet`
+
+```python
+FlatSheet(*, outline: list[Point], thickness: float, material="acciaio", grade=None,
+          quantity=1, calibration="default", label="flat_sheet")
+```
+
+`Sheet` is the abstract base of every generator (MAP.md D104): thickness,
+material, grade, quantity, calibration, label, and `develop()`. All generators
+take arguments by name only. `FlatSheet` is a sheet with no bends: `outline`
+gives its corners in order. `.develop()` **mutates** nothing; **raises**
+`ValueError` on a thickness ≤ 0 or an outline with no area.
+
+### `BentPanel`, `PanelSide`
+
+```python
+BentPanel.box(*, length, width, height, thickness, lip=None, **options)      # outside dimensions
+BentPanel.from_external(*, outline, sides, thickness, **options)             # outside dimensions
+BentPanel(*, outline, sides, thickness, gap=0.0, short_margin=0.0,
+          cover_margin=0.0, relief=RoundRelief(), ...)                       # centerline
+PanelSide(*, flanges: list[float], bends=None, covers=False, lip="mitre")
+```
+
+A convex base with a wall, or a wall and a lip folded inwards, on each side
+(MAP.md D105). `sides[k]` is on the side from point k to the next, `None` where
+there is no wall. Bends at 90° only. `options`: `gap`, `short_margin`,
+`cover_margin`, `relief` and the fields of `Sheet`.
+
+| field | meaning |
+|---|---|
+| `gap` | between two walls that meet edge to edge, or two mitred lips |
+| `short_margin` | how far a shortened wall stops from the one that covers it, and a `"short"` lip from the other lip |
+| `cover_margin` | how far a wall that covers stops from the outer face of its neighbour; 0 is flush |
+| `relief` | `RoundRelief`, `SquareRelief`, `OblongRelief`, or `None` for a sharp corner |
+| `PanelSide.covers` | the wall runs over the thickness of its two neighbours |
+| `PanelSide.lip` | `"mitre"` \| `"short"` (stops before the other lip) \| `"full"` |
+
+- **`.develop() -> FlatGeometry`**, with `bends`, `sides: list[FlatSide]` and
+  `warnings: list[str]`. The coordinates are those of the base.
+  `flat.sides[i].point(x=, distance=, flange=0, measured_from="start")` carries a
+  point of a wall or lip onto the flat, e.g. for `add_hole`.
+- **Mutates** nothing. **Warns** (`UserWarning`, `flat.warnings`, notes of the DXF)
+  when walls or lips overlap once folded. **Raises** `ValueError` on: no wall at
+  all, a base not convex, a bend not at 90°, two walls that both cover, a relief
+  too small to free the walls or as high as one, a lip too deep, `inside_sum`.
+
+```python
+from snapbend import BentPanel, OblongRelief
+flat = BentPanel.box(length=300, width=200, height=50, lip=20, thickness=3,
+                     gap=0.5, relief=OblongRelief()).develop()
+flat.to_dxf("box.dxf")
+```
+
+### `Relief`, `RoundRelief`, `SquareRelief`, `OblongRelief`
+
+```python
+RoundRelief(*, diameter=None)
+SquareRelief(*, side=None)
+OblongRelief(*, width=None, depth=None)    # a parabola on the bisector
+```
+
+The corner relief of a `BentPanel`, on the crossing of two bend lines. A size left
+at `None` is computed from the bend. `Relief` is abstract: a new shape defines
+`_contains`, `_exit` and `_border`. **Raises** `ValueError` on a size ≤ 0.
+
 ### `Cone`
 
 ```python
@@ -134,9 +199,10 @@ lavora sulla cucitura (i bordi laterali), questo sull'altezza.
 
 ```python
 Bend(
+    *,                               # solo per nome (MAP.md D104)
     angle: float,                    # gradi — rotazione da piatto, NON l'angolo incluso
     radius: float | None = None,     # raggio interno; eccezione in BentProfile
-    k_factor: float | None = None,   # solo per Cone/Cylinder sfaccettati
+    k_factor: float | None = None,   # None -> dalla calibrazione (MAP.md D97)
     cava: float | None = None,       # override della cava di tabella, in BentProfile
 )
 Bend.from_included(
@@ -147,8 +213,8 @@ Bend.from_included(
 
 Una piega sola. Dentro `BentProfile` serve solo `angle` (+ `cava` se
 diversa da quella di tabella) — l'accorciamento lo decide la
-`Calibration` del profilo. `radius`/`k_factor` sono invece la via
-normale per le pieghe di un `Cone`/`Cylinder` sfaccettato, che li usano
+`Calibration` del profilo; un `k_factor` dato vince sul suo K, non su un
+valore misurato (D97). `radius`/`k_factor` sono invece la via normale per le pieghe di un `Cone`/`Cylinder` sfaccettato, che li usano
 direttamente (lì non c'è una cava).
 
 `Bend.from_included()` (MAP.md D49): costruisce lo stesso `Bend` ma
@@ -465,10 +531,10 @@ Il contratto neutro fra `snapbend` e chiunque a valle — output di ogni
 |---|---|---|
 | `.to_topo_result()` | `Result` di topo | topo installato |
 | `.to_dxf(path, annotate=True, show_margin_reference=False)` | scrive un file DXF (con `annotate=True`, il blocco note include anche `.bends`, MAP.md D47) | topo installato |
-| `.to_json(path, grade=None, quantity=None, extra=None)` | scrive il JSON del pezzo dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `grade` è il grado (es. "S275JR"; nel JSON il campo `grade`), se non dato `meta["grade"]` del generatore, poi N/D. `quantity` = pezzi interi, se non dato `meta["quantity"]`, poi 1; nel JSON × `meta["split"]` (D83, D96) | topo installato |
+| `.to_json(path, grade=None, quantity=None, extra=None)` | scrive il JSON del pezzo, con `"generator": "snapbend"` in testata (D109), dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `grade` è il grado (es. "S275JR"; nel JSON il campo `grade`), se non dato `meta["grade"]` del generatore, poi N/D. `quantity` = pezzi interi, se non dato `meta["quantity"]`, poi 1; nel JSON × `meta["split"]` (D83, D96) | topo installato |
 
 **Raises**: `ImportError` da entrambi i metodi se topo non è
-installato (messaggio esplicito, `pip install -e <path a topo>`).
+installato (messaggio esplicito, `pip install "g-topo[dxf]>=1.2"`).
 
 **Holes and inner contours of the caller** (MAP.md D101; no topo needed):
 
@@ -607,12 +673,13 @@ dict sparsi.
 | `cava` | `float \| None` | apertura V usata (data o da tabella) |
 | `deduction` | `float` | accorciamento a mezzeria tolto per questa piega — **`BentProfile` solo**, sempre `0.0` per `Cone`/`Cylinder` |
 | `setback` | `float` | `deduction / 2` — **`BentProfile` solo**, sempre `0.0` per `Cone`/`Cylinder` |
-| `rule` | `str` | `"misurato"` \| `"k_materiale"` \| `"din6935"` \| `"inside_sum"` \| `"esplicito"` (`facet_k_factor` dato a mano, solo `Cone`/`Cylinder`; un misurato vince comunque, D97) |
+| `rule` | `str` | `"misurato"` \| `"k_materiale"` \| `"din6935"` \| `"inside_sum"` \| `"esplicito"` (`Bend.k_factor` o `facet_k_factor` dato a mano; un misurato vince comunque, D97) |
 | `source` | `str` | provenienza del numero, in chiaro |
 | `fallback` | `bool` | `True` se c'erano misurati per lo spessore ma non per questa combinazione |
 | `k_factor` | `float \| None` | il K usato (`None` per `misurato`/`inside_sum`) |
 | `bend_allowance` | `float` | materiale AGGIUNTO da questa piega — **`Cone`/`Cylinder` solo**, sempre `0.0` per `BentProfile` (lì la linea di piega è unica all'apice) |
 | `position` | `float \| None` | dove sta la linea di piega lungo lo sviluppo (`u`, vedi `FlatFlange`) — **`BentProfile` solo**, `None` per `Cone`/`Cylinder` (MAP.md D72) |
+| `radius` | `float \| None` | the inner radius used (`None` for `misurato`, and for `Cone`/`Cylinder`) |
 
 `.to_dict()` per serializzare (usato da chi scrive metadati DXF).
 
@@ -759,12 +826,19 @@ the lines that touch a part change its contour and its area.
   - pieghe: una linea dritta che, prolungata di 1 mm, divide il pezzo in due
     (D52); tratti sulla stessa retta separati solo da un vuoto valgono come
     una piega (D53);
+    Only lines without a role or with role `bending`: one the caller gave
+    another role is no candidate (D108);
   - incisioni: le tracce con ruolo `engrave` dentro una parte.
-  - **un anello che tocca l'outer** (`topo.geometry.gap` <= 1e-6): un inner
-    senza ruolo che tocca l'outer non è un contorno interno (un vuoto non può
-    avere bordo in comune con l'esterno). Esce da `cluster.inners`, i suoi lati
-    tornano in `loose` e la lane pieghe li legge (le quattro pieghe attorno alla
-    base di una vaschetta, D76). Sempre, a ogni chiamata.
+  - **a hole drawn twice** (D108) is one `Hole`; the copy is not in `loose`
+    nor in the DXF, and topo's `repeated-contour` warning says where.
+  - **an open curve with a hole role** (D108) is no hole: it stays in `loose`,
+    with an `open-hole` warning (not the arc of a thread).
+  - **an unlabeled inner that touches the outer** (`topo.geometry.gap` <= 1e-6)
+    depends on its sides, at every call (D76, D110). With a curved side (a hole
+    on the edge) it is a fault of the drawing: `Invalid`, reason
+    `inner-touches-outer`, layer `Invalid`, with a warning that says where. Of
+    straight sides alone it is a ring of bends (the four around the base of a
+    tray): its sides go back to `loose` and the bending lane reads them.
   - **un'isola è un pezzo** (D88): un inner senza ruolo a profondità pari
     (materiale dentro un foro) diventa l'outer di un cluster nuovo, in fondo a
     `result.clusters`, con i suoi discendenti come inner (profondità ricontata)
@@ -869,27 +943,26 @@ clip_bending_lines(result)
 snapbend.flat.widen_gaps(result, min_gap: float) -> Result
 ```
 
-Brings every local minimum of the distance between the cuts of a part
-(`topo.geometry.gaps`) to at least `min_gap` mm (D92): outer–inner,
-inner–inner, the two sides of one slot. `min_gap` is a process choice, no
-default. The outer never moves; between two inners each moves half. A
-boundary made only of clamped non-rational B-splines is deformed locally
-(the control points of the span under each minimum, the smallest move): same
-knots, same control-point count. Any other boundary — a round hole, a slot
-of lines and arcs, a `Hole` or `Invalid` of the overlay — is translated whole
-and keeps its shape. Rounds re-measure only what moved, until nothing is left.
-Tips (sides converging to 0 with no minimum) are not looked at.
+For decorative panels with free-form cuts, called on purpose: `detect_flat`
+never does. The gaps between the cuts (`topo.geometry.gaps`) are brought to at
+least `min_gap` mm by deforming the curves (D92, D110). `min_gap` is a process
+choice, no default.
 
-**Mutates** `result`: `cluster.inners` and the void items of
-`cluster.overlay` that moved (a `Hole` gets its `center` moved too). One
-`gap-widened` `Diagnostic` per moved boundary (its largest move), one
-`gap-too-narrow` per minimum left: a crossing, the outer with itself, a
-rigid boundary with itself, a boundary squeezed from two sides.
+Only inners made of clamped non-rational B-splines alone are deformed (the
+control points of the span under each minimum, the smallest move: same knots,
+same control-point count); two curves move half each. **The outer, holes,
+slots, windows and everything in the overlay never move.** A curve with no
+room, that would end with a narrower gap than it had or across another cut,
+stays as drawn. Tips (sides converging to 0 with no minimum) are not looked at.
+
+**Mutates** `result`: `cluster.inners`. One `gap-widened` `Diagnostic` per
+deformed curve (its largest move), one `gap-too-narrow` per gap left under
+`min_gap`, with its two points.
 **Raises** `ValueError` if `min_gap` is not a finite number > 0.
 
 ```python
 result = detect_flat(doc, "holes")
-widen_gaps(result, 1.0)          # 1 mm of material between any two cuts
+widen_gaps(result, 1.0)          # free-form cuts at least 1 mm from any other
 ```
 
 ### `change_length`

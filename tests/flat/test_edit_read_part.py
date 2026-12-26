@@ -216,8 +216,12 @@ class TestSameAsGenerated(unittest.TestCase):
 
     def test_widen_gaps_keeps_the_parent_of_what_lies_deeper(self):
         # a contour nested in the one that moves: its parent is the moved one
-        result = plate(rectangle(1, 40, 21, 60))
-        moved = result.clusters[0].inners[0]
+        result = plate()
+        points = [(1, 50), (1, 42), (3, 40), (12, 40), (21, 40), (21, 50), (21, 60), (12, 60), (3, 60), (1, 58), (1, 50)]
+        moved = topo.Contour.from_segments([topo.primitives.BSplineSeg(
+            3, points, [0.0] * 4 + [float(k) for k in range(1, 8)] + [8.0] * 4)], topo.model.ContourRole.INNER)
+        result.clusters[0].inners.append(moved)
+        result.clusters[0].update_tree()
         deeper = topo.Contour.from_segments(
             GEOMETRY.polygon([(8, 48), (12, 48), (12, 52), (8, 52)]),
             topo.model.ContourRole.INNER, depth=2, parent=moved)

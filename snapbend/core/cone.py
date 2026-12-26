@@ -68,8 +68,9 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
-from ..model.geometry import FlatGeometry, polar_point, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims, order_meta
-from .bend import resolve_calibration, resolve_facet_bend
+from ..model.geometry import FlatGeometry, polar_point, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims
+from .bend import resolve_facet_bend
+from .sheet import Sheet
 
 _TOL = 1e-9
 
@@ -141,13 +142,13 @@ def _faceted_sector_outline(r_inner: float, r_outer: float, vertex_angles: list,
 
 
 @dataclass(kw_only=True)
-class Cone:
+class Cone(Sheet):
     height: float
     top_outer_diameter: Optional[float] = None      # per lato uno solo fra outer e inner (MAP.md D81)
     top_inner_diameter: Optional[float] = None
     bottom_outer_diameter: Optional[float] = None
     bottom_inner_diameter: Optional[float] = None
-    thickness: float = 0.0
+    thickness: float = 0.0                      # 0 = the bare surface
     seam_margin: float = 0.0
     seam_overlap: float = 0.0                        # sovrapposizione dei bordi radiali, l'opposto di seam_margin (MAP.md D84)
     top_trim: float = 0.0                       # mm tolti dall'altezza ASSIALE dal lato di top_*_diameter (MAP.md D85)
@@ -159,10 +160,6 @@ class Cone:
     n_facets: int = 8
     facet_bend_radius: Optional[float] = None   # esplicito -> batte la calibrazione
     facet_k_factor: Optional[float] = None      # esplicito -> batte la calibrazione, non un misurato (MAP.md D97)
-    material: str = "acciaio"
-    grade: Optional[str] = None                 # grado del materiale per il JSON, es. "S275JR" (MAP.md D96)
-    quantity: int = 1                           # pezzi interi ordinati (MAP.md D96)
-    calibration: object = "default"             # Calibration | nome str, come BentProfile (MAP.md D45)
     label: str = "cone"
 
     def develop(self) -> FlatGeometry:
@@ -269,7 +266,7 @@ class Cone:
             "full_angle_deg": full_angle,
             "split": self.split,
             **extra_meta,
-            **order_meta(self.grade, self.quantity),
+            **self._order_meta(),
         }
 
         return FlatGeometry(
@@ -325,7 +322,7 @@ class Cone:
 
         if self.facet_bend_radius is not None and self.facet_bend_radius <= 0:
             raise ValueError("facet_bend_radius deve essere maggiore di zero.")
-        calibration = resolve_calibration(self.calibration)
+        calibration = self._resolved_calibration()
         bend_radius, k, bend_result = resolve_facet_bend(
             calibration, self.thickness, angular_step,
             self.facet_bend_radius, self.facet_k_factor, self.material,

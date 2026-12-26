@@ -41,7 +41,7 @@ def to_topo_result(flat: "FlatGeometry"):
         raise ImportError(
             "FlatGeometry.to_topo_result()/.to_dxf() richiedono il "
             "pacchetto 'topo' installato a fianco "
-            "(pip install -e <percorso a topo>)."
+            '(pip install "g-topo[dxf]>=1.2").'
         ) from exc
 
     added = {id(e) for cutout in flat.cutouts for e in cutout}
@@ -113,7 +113,7 @@ def to_json(
     """
     Scrive su file il JSON del pezzo, dallo stesso Result in memoria che
     usa `to_dxf` (MAP.md D82) — stesso contenuto di `detect_flat` +
-    `topo.save_json` + `part_fields`.
+    `topo.to_json` + `part_fields`.
 
     Lo spessore viene da `flat.meta["thickness"]` (se > 0, altrimenti resta
     "N/D"); `grade` è il grado (es. "S275JR"), non la chiave di
@@ -124,7 +124,12 @@ def to_json(
     `grade` e `quantity` non dati si prendono da `meta["grade"]` e
     `meta["quantity"]` del generatore (MAP.md D96); dati qui, vincono.
     `extra`: come in `part_fields`, campi in più per pezzo.
+
+    The header opens with `"generator": "snapbend"` (MAP.md D109): who wrote
+    the file is snapbend's to say, `source_format` stays topo's.
     """
+    import json
+
     import topo
     from ..flat.part_fields import NOT_AVAILABLE, part_fields
 
@@ -135,11 +140,14 @@ def to_json(
         quantity = meta.get("quantity", 1)
     result = to_topo_result(flat)
     thickness = meta.get("thickness") or 0.0
-    topo.save_json(result, path, extra=part_fields(
+    fields = part_fields(
         grade=grade if grade is not None else NOT_AVAILABLE,
         thickness_mm=thickness if thickness > 0 else NOT_AVAILABLE,
         quantity=quantity * (meta.get("split") or 1), extra=extra,
-    ))
+    )
+    data = {"generator": "snapbend", **json.loads(topo.to_json(result, extra=fields))}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
     return result
 
 

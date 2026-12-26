@@ -15,6 +15,7 @@ from snapbend.flat.roles import INVALID
 from .render import RenderContour
 
 REASON_INNER_TOO_CLOSE = "inner-too-close"
+REASON_INNER_TOUCHES_OUTER = "inner-touches-outer"
 
 
 @dataclass

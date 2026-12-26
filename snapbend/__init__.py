@@ -41,6 +41,9 @@ except PackageNotFoundError:
     __version__ = "0.0.0+dev"
 
 from .model.geometry import FlatGeometry, polar_point
+from .core.sheet import Sheet
+from .core.panel import BentPanel, FlatSheet, FlatSide, PanelSide
+from .core.relief import OblongRelief, Relief, RoundRelief, SquareRelief
 from .core.cone import Cone
 from .core.cylinder import Cylinder
 from .core.bend import Bend, BendResult, BentProfile, FlatFlange, estimate_k_factor, MATERIAL_K_FACTORS
@@ -56,6 +59,8 @@ from .human_layer import develop_from_external_flanges, export_part
 
 __all__ = [
     "Cone", "Cylinder", "FlatGeometry", "polar_point",
+    "Sheet", "FlatSheet", "BentPanel", "PanelSide", "FlatSide",
+    "Relief", "RoundRelief", "SquareRelief", "OblongRelief",
     "Bend", "BendResult", "BentProfile", "FlatFlange", "estimate_k_factor", "MATERIAL_K_FACTORS",
     "BendStretch", "bend_stretch",
     "Calibration", "DeductionInfo", "bend_deduction", "k_din6935", "deduction_din6935",

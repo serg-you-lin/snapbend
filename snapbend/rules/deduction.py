@@ -359,9 +359,11 @@ class Calibration:
     def deduction_detail(self, thickness: float, angle_deg: float,
                          cava: Optional[float] = None,
                          radius: Optional[float] = None,
-                         material: str = "acciaio") -> DeductionInfo:
+                         material: str = "acciaio", *,
+                         k_factor: Optional[float] = None) -> DeductionInfo:
         """Accorciamento di piega (a mezzeria) + provenienza. Vedi la
-        docstring del modulo per la formula e la scaletta di K."""
+        docstring del modulo per la formula e la scaletta di K. Un `k_factor`
+        dato vince su materiale e DIN, non su un valore misurato (MAP.md D97)."""
         # -- scorciatoia: somma quote interne, niente formula --------------
         # "inside_sum" non è una regola di accorciamento: è la dichiarazione
         # che stai lavorando TUTTO in quote interne. Le flange che passi sono
@@ -417,14 +419,20 @@ class Calibration:
 
         fallback = self._has_measured_for_thickness(thickness)
 
-        # -- 2. il TUO K per materiale ----------------------------------
+        # -- 2. il K dato su questa piega (MAP.md D97) ------------------
+        if k_factor is not None:
+            v = bend_deduction(r, thickness, angle_deg, k_factor, "mezzeria")
+            src = f"K {k_factor:g} esplicito (Bend.k_factor) · {r_src}"
+            return DeductionInfo(v, "esplicito", src, k=k_factor, radius=r)
+
+        # -- 3. il TUO K per materiale ----------------------------------
         k_mat = self.k_for_material(material)
         if k_mat is not None:
             v = bend_deduction(r, thickness, angle_deg, k_mat, "mezzeria")
             src = f"K {k_mat:g} ({material}, calibrazione '{self._field('nome', '?')}') · {r_src}"
             return DeductionInfo(v, "k_materiale", src, k=k_mat, fallback=fallback, radius=r)
 
-        # -- 3. stima DIN 6935 dal solo r/s ---------------------------
+        # -- 4. stima DIN 6935 dal solo r/s ---------------------------
         k = k_din6935(r, thickness)
         v = bend_deduction(r, thickness, angle_deg, k, "mezzeria")
         src = f"K {k:.3f} (stima DIN 6935 da r/s) · {r_src}"

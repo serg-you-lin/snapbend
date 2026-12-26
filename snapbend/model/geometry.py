@@ -12,7 +12,7 @@ topo entra in gioco SOLO in `snapbend/io/dxf.py` (`to_topo_result()`/
 `to_dxf()`), con import lazy: se topo non è installato, `Cone(...).develop()`
 funziona comunque e i dati grezzi restano leggibili/utilizzabili da
 `.entities`/`.meta` — solo il salvataggio DXF richiede topo installato a
-fianco (`pip install -e <percorso a topo>`). `FlatGeometry.to_dxf()`/
+fianco (`pip install "g-topo[dxf]>=1.2"`). `FlatGeometry.to_dxf()`/
 `.to_topo_result()` restano metodi comodi da chiamare, ma il loro corpo
 vive in `snapbend/io/dxf.py`: questo modulo non importa mai topo, nemmeno
 lazy — lo strato `model` resta pulito, lo strato `io` fa da ponte.
@@ -170,6 +170,10 @@ class FlatGeometry:
     cutouts:               one list of entities per closed contour added with
                            `add_hole()`/`add_inner()` (MAP.md D101): the same
                            dicts that are in `entities`
+    sides:                 one FlatSide per wall (only from BentPanel.develop()):
+                           `point()` carries a point of the folded part here
+    warnings:              design errors found while developing, e.g. two lips
+                           that overlap once folded (MAP.md D105)
     """
     entities: List[Dict[str, Any]]
     label: str = ""
@@ -181,6 +185,8 @@ class FlatGeometry:
     # una FlatFlange per flangia — come `bends`, solo da BentProfile.develop()
     flanges: List[Any] = field(default_factory=list)
     cutouts: List[List[Dict[str, Any]]] = field(default_factory=list)
+    sides: List[Any] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
 
     # ------------------------------------------------------------------
     # Features added by the caller (MAP.md D101): snapbend applies them,

@@ -12,7 +12,7 @@ import topo
 from snapbend.flat import (
     add_hole, add_inner, add_tabs, chamfer_corners, change_length, detect_flat, widen_gaps,
 )
-from snapbend.flat.roles import HOLE
+from snapbend.flat.roles import COUNTERSINK, HOLE, THREADED_HOLE
 
 fg = topo.geometry
 
@@ -23,6 +23,17 @@ def read(*shapes, features="all", **options):
 
 def squares(*sides):
     return [fg.rectangle(s, s) for s in sides]
+
+
+def free_form_window(cx, cy, half):
+    """A window of side `2 * half` as one closed clamped cubic spline: straight walls, round corners."""
+    steps = [-0.6, -0.2, 0.2, 0.6]
+    ring = ([(1, t) for t in steps] + [(1, 1)] + [(-t, 1) for t in steps] + [(-1, 1)]
+            + [(-1, -t) for t in steps] + [(-1, -1)] + [(t, -1) for t in steps] + [(1, -1)])
+    points = [(cx + half * x, cy + half * y) for x, y in ring + ring[:1]]
+    n = len(points)
+    return topo.primitives.BSplineSeg(
+        3, points, [0.0] * 4 + [float(k) for k in range(1, n - 3)] + [float(n - 3)] * 4)
 
 
 class TreeCase(unittest.TestCase):
@@ -64,12 +75,15 @@ class TestTreeAfterAnEdit(TreeCase):
                 self.assertTree(operation(read(*squares(200, 120, 80, 40))))
 
     def test_widen_gaps_moves_a_window_with_an_island(self):
-        # the window is 5 mm from the right edge
-        result = read(fg.rectangle(200, 200), fg.rectangle(80, 80, center=(55, 0)),
+        # the window, a free-form curve, is 5 mm from the right edge
+        result = read(fg.rectangle(200, 200), [free_form_window(55, 0, 40)],
                       fg.rectangle(40, 40, center=(55, 0)))
+        before = result.clusters[0].inners[0]
+        self.assertAlmostEqual(before.bbox[2], 95, places=6)
         widen_gaps(result, 8)
-        self.assertAlmostEqual(result.clusters[0].inners[0].bbox[2], 92, delta=0.0011)
-        self.assertTree(result)
+        self.assertIsNot(result.clusters[0].inners[0], before)
+        self.assertLessEqual(result.clusters[0].inners[0].bbox[2], 92)
+        self.assertTree(result, places=0)   # `to_shapely` samples the curve: 0.03 mm² here
 
 
 class TestCountersinkTooClose(TreeCase):
@@ -113,12 +127,58 @@ class TestFaultyDrawings(TreeCase):
         self.assertEqual(result.clusters[0].outer.area, 205 * 200)
         self.assertEqual([i.depth for i in result.clusters[0].inners], [1, 1, 1, 1])
 
-    @unittest.expectedFailure   # `TODO.md`, "Richieste a topo"
     def test_a_hole_drawn_on_two_layers(self):
+        """One hole, taken from the area once and written once."""
         doc = topo.load_segments([s for shape in (fg.rectangle(200, 200), *self.ISLAND,
                                                   fg.circle(10, center=(70, 70))) for s in shape])
         doc.edges += topo.load_segments(fg.circle(10, center=(70, 70)), role=HOLE).edges
-        self.assertEqual(len(detect_flat(doc).clusters), 2)
+        result = detect_flat(doc)
+        part, island = result.clusters
+        self.assertEqual(len(part.features("holes")), 1)
+        self.assertAlmostEqual(part.area, 200 * 200 - 80 * 80 - math.pi * 10 ** 2, places=6)
+        self.assertEqual(island.area, 40 * 40)
+        self.assertEqual(result.loose, [])
+        self.assertIn("repeated-contour", [w.code for w in result.warnings])
+
+
+class TestAssignedRoles(unittest.TestCase):
+    """What `faces()` puts in `loose` with a role (topo D391, D392; MAP.md D108)."""
+
+    def _read(self, *drawn):
+        """A 200x200 square and the (segments, role) of `drawn`, every lane on."""
+        doc = topo.load_segments(fg.rectangle(200, 200))
+        for segments, role in drawn:
+            doc.edges += topo.load_segments(segments, role=role).edges
+        return detect_flat(doc, "all")
+
+    def test_the_copy_of_a_hole_is_not_loose(self):
+        circle = fg.circle(10, center=(70, 70))
+        for role in ("inner", "unknown", COUNTERSINK, THREADED_HOLE):
+            with self.subTest(role=role):
+                result = self._read((circle, HOLE), (circle, role))
+                self.assertEqual(result.loose, [])
+                self.assertEqual(len(result.clusters[0].features("holes")), 1)
+                self.assertIn("repeated-contour", [w.code for w in result.warnings])
+
+    def test_the_copy_of_a_countersink_ring_is_not_loose(self):
+        result = self._read((fg.circle(5), "unknown"), (fg.circle(10), "unknown"), (fg.circle(10), "inner"))
+        self.assertEqual([h.outer_diameter for h in result.clusters[0].features("holes")], [20])
+        self.assertEqual(result.loose, [])
+
+    def test_a_line_with_an_assigned_role_is_no_bend(self):
+        line = [topo.primitives.LineSeg((-100, 20), (100, 20))]
+        for role, bends in (("unknown", 1), ("inner", 0), ("outer", 0)):
+            with self.subTest(role=role):
+                result = self._read((line, role))
+                self.assertEqual(len(result.clusters[0].features("bending_lines")), bends)
+                self.assertEqual(len(result.loose), 1 - bends)
+
+    def test_an_open_hole_stays_loose_with_a_warning(self):
+        line = [topo.primitives.LineSeg((-50, 20), (50, 20))]
+        result = self._read((line, HOLE))
+        self.assertEqual([c.role for c in result.loose], [HOLE])
+        self.assertIn("open-hole", [w.code for w in result.warnings])
+        self.assertEqual(result.clusters[0].area, 200 * 200)
 
 
 if __name__ == "__main__":

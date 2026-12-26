@@ -62,10 +62,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from ..model.geometry import FlatGeometry, swap_xy, _check_orientation, order_meta
+from ..model.geometry import FlatGeometry, swap_xy, _check_orientation
 from ..rules.deduction import centerline_to_external_flange
+from .sheet import Sheet
 
 # Fattori K indicativi per materiale, rapporto raggio/spessore "standard"
 # (R ≈ T) — dalla tabella di riferimento in COME_FUNZIONA.md. Usati SOLO
@@ -100,7 +101,7 @@ def estimate_k_factor(material: str, radius: float, thickness: float) -> float:
     return MATERIAL_K_FACTORS.get(material, MATERIAL_K_FACTORS["mild_steel"])
 
 
-@dataclass
+@dataclass(kw_only=True)
 class Bend:
     """Una singola piega fra due flange consecutive.
 
@@ -112,15 +113,15 @@ class Bend:
     `radius` / `k_factor`:
       - in un `BentProfile`: `radius` serve solo se conosci il raggio
         interno e non la cava (bombato, coniatura, stampo a raggio) — è
-        un'eccezione, di norma il raggio lo dà la cava. `k_factor` è
-        ignorato qui (il K lo decide la calibrazione).
+        un'eccezione, di norma il raggio lo dà la cava. `k_factor` vince
+        sul K della calibrazione, non su un valore misurato (MAP.md D97).
       - sono invece la via normale per le linee di piega di una `Cone` /
         `Cylinder` sfaccettata, che chiamano i metodi di questa classe
         direttamente (lì non c'è una cava).
     """
     angle: float                      # gradi — vedi nota di convenzione in cima al file
     radius: Optional[float] = None    # raggio interno (R) — eccezione in BentProfile; via normale per Cone/Cylinder faceted
-    k_factor: Optional[float] = None  # solo per Cone/Cylinder faceted (None -> stimato da material/radius/thickness)
+    k_factor: Optional[float] = None  # None -> dalla calibrazione (MAP.md D97)
     cava: Optional[float] = None      # apertura V matrice per questa piega — override della tabella di calibrazione
 
     @classmethod
@@ -184,6 +185,7 @@ class BendResult:
     k_factor:       Optional[float]  = None  # il fattore K usato (None per "misurato" / "inside_sum")
     bend_allowance: float           = 0.0    # BentProfile: sempre 0 (linea di piega unica all'apice). Cone/Cylinder sfaccettati: il materiale AGGIUNTO da questa faccetta
     position:       Optional[float]  = None  # BentProfile: dove sta la linea di piega lungo lo sviluppo (u, da 0 al bordo libero della prima flangia). None per Cone/Cylinder
+    radius:         Optional[float]  = None  # inner radius used (None for "misurato": a measured deduction has none)
 
     def to_dict(self) -> dict:
         return {
@@ -253,8 +255,80 @@ class FlatFlange:
         return u
 
 
-@dataclass
-class BentProfile:
+def develop_chain(
+    flanges: List[float], bends: List[Bend], *,
+    thickness: float, calibration, material: str,
+) -> Tuple[List[BendResult], List[FlatFlange]]:
+    """
+    A row of flanges (centerline lengths) joined by bends, laid flat: the
+    deduction and the position of each bend, the flat stretch of each flange.
+    The one calculation behind `BentProfile` and the sides of a `BentPanel`
+    (MAP.md D104); the outline is theirs.
+    """
+    if len(bends) != len(flanges) - 1:
+        raise ValueError(
+            f"servono esattamente {len(flanges) - 1} pieghe per "
+            f"{len(flanges)} flange, ricevute {len(bends)}."
+        )
+    for i, length in enumerate(flanges):
+        if length <= 0:
+            raise ValueError(f"flanges[{i}] deve essere maggiore di zero.")
+
+    results: List[BendResult] = []
+    for i, bend in enumerate(bends):
+        if not (0.0 < bend.angle < 180.0):
+            raise ValueError(f"bends[{i}].angle deve essere fra 0 e 180 gradi (escluso).")
+        if bend.radius is not None and bend.radius <= 0:
+            raise ValueError(f"bends[{i}].radius deve essere maggiore di zero.")
+
+        # L'accorciamento lo dà la calibrazione (MAP.md D33): valore
+        # misurato per la combinazione, oppure la formula con K dal
+        # materiale o stimato DIN 6935. Il raggio viene dalla cava (di
+        # tabella o esplicita sul Bend), o da bend.radius se dato. La
+        # linea di piega è UNA sola, all'apice (come nei DXF TruBend):
+        # niente regione-arco, ogni flangia perde cd/2 per lato.
+        # total = Σ flange - Σ cd.
+        info = calibration.deduction_detail(
+            thickness, bend.angle, bend.cava, bend.radius, material,
+            k_factor=bend.k_factor,
+        )
+        cava_usata = (bend.cava if bend.cava is not None
+                      else calibration.v_opening_for_thickness(thickness))
+        results.append(BendResult(
+            angle=bend.angle, cava=cava_usata, deduction=info.value,
+            setback=info.value / 2.0, rule=info.rule, source=info.source,
+            fallback=info.fallback, k_factor=info.k, radius=info.radius,
+        ))
+
+    cum = 0.0
+    flat_flanges: List[FlatFlange] = []
+    for i, length in enumerate(flanges):
+        setback_before = results[i - 1].setback if i > 0 else 0.0
+        setback_after = results[i].setback if i < len(bends) else 0.0
+        flat = length - setback_before - setback_after
+        if flat <= 0:
+            raise ValueError(
+                f"flanges[{i}] ({length}) troppo corta per i raggi/angoli "
+                f"delle pieghe adiacenti."
+            )
+        # l'apice esterno sta (T/2)·tan(a/2) prima di quello a mezzeria,
+        # che sta `setback_before` prima dell'inizio del tratto (MAP.md D72)
+        angle_before = results[i - 1].angle if i > 0 else None
+        angle_after = results[i].angle if i < len(bends) else None
+        outer_shift = centerline_to_external_flange(0.0, thickness, angle_before, None)
+        flat_flanges.append(FlatFlange(
+            index=i, start=cum, end=cum + flat,
+            external=centerline_to_external_flange(length, thickness, angle_before, angle_after),
+            origin=cum - setback_before - outer_shift,
+        ))
+        cum += flat
+        if i < len(bends):
+            results[i].position = cum
+    return results, flat_flanges
+
+
+@dataclass(kw_only=True)
+class BentProfile(Sheet):
     """
     Profilo piegato: N flange (quote a MEZZERIA) unite da N-1 pieghe.
 
@@ -287,95 +361,23 @@ class BentProfile:
     """
     flanges: List[float]
     bends: List[Bend]
-    thickness: float
     width: float
-    material: str = "acciaio"
-    grade: Optional[str] = None   # grado del materiale per il JSON, es. "S275JR" (MAP.md D96)
-    quantity: int = 1             # pezzi interi ordinati (MAP.md D96)
     orientation: str = "horizontal"
     label: str = "bent_profile"
-    calibration: object = "default"  # Calibration | nome str. Default: K da manuale + tabella cave standard.
-
-    def _resolve_calibration(self):
-        cal = self.calibration if self.calibration is not None else "default"
-        if isinstance(cal, str):
-            from ..rules.deduction import Calibration
-            return Calibration.load(cal)
-        return cal  # gia' un oggetto Calibration
 
     def develop(self) -> FlatGeometry:
         if len(self.flanges) < 2:
             raise ValueError("servono almeno 2 flange.")
-        if len(self.bends) != len(self.flanges) - 1:
-            raise ValueError(
-                f"servono esattamente {len(self.flanges) - 1} pieghe per "
-                f"{len(self.flanges)} flange, ricevute {len(self.bends)}."
-            )
-        for i, length in enumerate(self.flanges):
-            if length <= 0:
-                raise ValueError(f"flanges[{i}] deve essere maggiore di zero.")
         if self.thickness <= 0:
             raise ValueError("thickness deve essere maggiore di zero.")
         if self.width <= 0:
             raise ValueError("width deve essere maggiore di zero.")
         _check_orientation(self.orientation)
 
-        calibration = self._resolve_calibration()
-
-        results: List[BendResult] = []
-        for i, bend in enumerate(self.bends):
-            if not (0.0 < bend.angle < 180.0):
-                raise ValueError(f"bends[{i}].angle deve essere fra 0 e 180 gradi (escluso).")
-            if bend.radius is not None and bend.radius <= 0:
-                raise ValueError(f"bends[{i}].radius deve essere maggiore di zero.")
-
-            # L'accorciamento lo dà la calibrazione (MAP.md D33): valore
-            # misurato per la combinazione, oppure la formula con K dal
-            # materiale o stimato DIN 6935. Il raggio viene dalla cava (di
-            # tabella o esplicita sul Bend), o da bend.radius se dato. La
-            # linea di piega è UNA sola, all'apice (come nei DXF TruBend):
-            # niente regione-arco, ogni flangia perde cd/2 per lato.
-            # total = Σ flange - Σ cd.
-            info = calibration.deduction_detail(
-                self.thickness, bend.angle, bend.cava, bend.radius, self.material
-            )
-            cava_usata = (bend.cava if bend.cava is not None
-                          else calibration.v_opening_for_thickness(self.thickness))
-            results.append(BendResult(
-                angle=bend.angle, cava=cava_usata, deduction=info.value,
-                setback=info.value / 2.0, rule=info.rule, source=info.source,
-                fallback=info.fallback, k_factor=info.k,
-            ))
-
-        cum = 0.0
-        bend_positions: List[float] = []
-        flat_flanges: List[FlatFlange] = []
-        for i, length in enumerate(self.flanges):
-            setback_before = results[i - 1].setback if i > 0 else 0.0
-            setback_after = results[i].setback if i < len(self.bends) else 0.0
-            flat = length - setback_before - setback_after
-            if flat <= 0:
-                raise ValueError(
-                    f"flanges[{i}] ({length}) troppo corta per i raggi/angoli "
-                    f"delle pieghe adiacenti."
-                )
-            # l'apice esterno sta (T/2)·tan(a/2) prima di quello a mezzeria,
-            # che sta `setback_before` prima dell'inizio del tratto (MAP.md D72)
-            angle_before = results[i - 1].angle if i > 0 else None
-            angle_after = results[i].angle if i < len(self.bends) else None
-            outer_shift = centerline_to_external_flange(0.0, self.thickness, angle_before, None)
-            flat_flanges.append(FlatFlange(
-                index=i, start=cum, end=cum + flat,
-                external=centerline_to_external_flange(length, self.thickness, angle_before, angle_after),
-                origin=cum - setback_before - outer_shift,
-            ))
-            cum += flat
-            if i < len(self.bends):
-                bend_positions.append(cum + results[i].bend_allowance / 2.0)
-                results[i].position = bend_positions[-1]
-                cum += results[i].bend_allowance
-
-        total_length = cum
+        results, flat_flanges = develop_chain(
+            self.flanges, self.bends, thickness=self.thickness,
+            calibration=self._resolved_calibration(), material=self.material)
+        total_length = flat_flanges[-1].end
 
         entities = [{
             "type": "polygon",
@@ -385,10 +387,10 @@ class BentProfile:
             ],
             "role": "outer",
         }]
-        for pos in bend_positions:
+        for bend in results:
             entities.append({
                 "type": "line",
-                "start": (pos, 0.0), "end": (pos, self.width),
+                "start": (bend.position, 0.0), "end": (bend.position, self.width),
                 "role": "bending",
             })
 
@@ -401,22 +403,11 @@ class BentProfile:
             "width": self.width,
             "material": self.material,
             "total_length": total_length,
-            **order_meta(self.grade, self.quantity),
+            **self._order_meta(),
         }
 
         return FlatGeometry(entities=entities, label=self.label, meta=meta,
                             bends=results, flanges=flat_flanges)
-
-
-def resolve_calibration(calibration):
-    """Nome stringa -> `Calibration` caricata, oggetto già risolto -> se
-    stesso invariato. Stessa risoluzione di `BentProfile._resolve_calibration()`,
-    riusata da `Cone`/`Cylinder` sfaccettati (MAP.md D45)."""
-    cal = calibration if calibration is not None else "default"
-    if isinstance(cal, str):
-        from ..rules.deduction import Calibration
-        return Calibration.load(cal)
-    return cal
 
 
 def resolve_facet_bend(

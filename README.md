@@ -1,9 +1,8 @@
 # snapbend
 
-> **Status: alpha.** Phases 1–3 are done (wrapped shapes, press-brake bent
-> profiles, the human layer with external-to-external quotes and the dimensioned
-> section view). Phases 4–5 (boxes / multi-axis bends, bend info inside TruBend
-> DXFs) are parked. The API in `snapbend.__all__` is stable; see `docs/API.md`
+> **Status: alpha.** Phases 1–4 are done (wrapped shapes, press-brake bent
+> profiles, boxes and panels with bends on any side, the human layer with external-to-external quotes and the dimensioned
+> section view). Phase 5 (bend info inside TruBend DXFs) is parked. The API in `snapbend.__all__` is stable; see `docs/API.md`
 > and `docs/ARCHITECTURE.md`.
 >
 > **All rights reserved — no license is granted.** This repo is public so it
@@ -36,10 +35,10 @@ pip install -e .
 ```
 
 `.develop()` works immediately, with nothing else. For `.to_dxf()` and `snapbend.flat` you also need
-[topo](https://github.com/serg-you-lin/topo) installed alongside (it is not on PyPI):
+[topo](https://github.com/serg-you-lin/topo) 1.2 or later, on PyPI as `g-topo`:
 
 ```
-pip install -e ../topo
+pip install "g-topo[dxf]>=1.2"
 ```
 
 ## The conventions that matter

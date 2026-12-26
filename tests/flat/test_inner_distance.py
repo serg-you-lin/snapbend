@@ -4,9 +4,11 @@ tests/flat/test_inner_distance.py
 `detect_flat(min_inner_distance=...)`: un contorno interno senza ruolo più
 vicino di N mm all'outer diventa un `Invalid` nell'overlay e non un foro.
 Senza il parametro (default `None`) snapbend non decide niente.
-Un anello che TOCCA l'outer è un'altra cosa (sempre invalido, letto come
-pieghe): vedi `test_bend_at_corner`.
+An inner with a curved side that TOUCHES the outer is `Invalid` with no limit
+(MAP.md D110); a ring of straight sides that touches is read as bends: see
+`test_bend_at_corner`.
 """
+import math
 import unittest
 
 import topo
@@ -57,6 +59,37 @@ class TestMinInnerDistance(unittest.TestCase):
         a = detect_flat(_piece(), "holes")
         b = detect_flat(_piece(), "holes", min_inner_distance=8.0)
         self.assertAlmostEqual(a.clusters[0].area, b.clusters[0].area, places=6)
+
+
+class TestInnerOnTheEdge(unittest.TestCase):
+    """A hole tangent to the edge is a fault of the drawing: `Invalid`, limit or not."""
+
+    def read(self, *circles, **options):
+        segments = fg.rectangle(100, 100)
+        for circle in circles:
+            segments += circle
+        return detect_flat(topo.load_segments(segments), **options)
+
+    def test_tangent_hole(self):
+        for options in ({}, {"features": "all"}, {"features": "all", "min_inner_distance": 2.0}):
+            with self.subTest(options):
+                result = self.read(fg.circle(10, center=(-40, 0)), **options)
+                cluster = result.clusters[0]
+                self.assertEqual([i.reason for i in cluster.features("invalid")], ["inner-touches-outer"])
+                self.assertEqual((cluster.inners, cluster.features("holes"), result.loose), ([], [], []))
+                self.assertAlmostEqual(cluster.area, 10000 - 100 * math.pi, places=6)
+                self.assertEqual([w.code for w in result.warnings].count("inner-touches-outer"), 1)
+
+    def test_tangent_countersink_is_invalid_whole(self):
+        result = self.read(fg.circle(10, center=(-40, 0)), fg.circle(5, center=(-40, 0)), features="all")
+        cluster = result.clusters[0]
+        self.assertEqual(sorted(i.is_void for i in cluster.features("invalid")), [False, True])
+        self.assertEqual((cluster.inners, cluster.features("holes"), result.loose), ([], [], []))
+        self.assertAlmostEqual(cluster.area, 10000 - 25 * math.pi, places=6)
+
+    def test_it_goes_on_the_invalid_layer(self):
+        out = topo_dxf.to_dxf(self.read(fg.circle(10, center=(-40, 0))), role_styles=ROLE_STYLES, layers=LAYERS)
+        self.assertEqual([e.dxf.layer for e in out.modelspace() if e.dxftype() == "CIRCLE"], [LAYER_INVALID])
 
 
 if __name__ == "__main__":

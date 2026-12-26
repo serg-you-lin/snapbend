@@ -101,8 +101,8 @@ piano/todo/map:
    livelli).
 5. ✅ Fase 3.5 — priorità capovolta: formula generica prima della
    calibrazione per officina (D36).
-6. Fase 4/5 — scatole, pieghe su più assi, info di piega nei DXF —
-   parcheggiate.
+6. Fase 4 — scatole e pieghe su più assi: fatta (D105). Fase 5, info di
+   piega nei DXF: parcheggiata.
 
 ---
 
@@ -2349,6 +2349,58 @@ astraendo dove si può".
 - Measured on the 132 test drawings (125 valid): 224 holes and 386 corners, every area as
   expected; no golden moved.
 
+### D104 — `Sheet` is the base of every generated part (Federico, 24 Dec 2026)
+Federico: "tutto deve essere sheet, è quella la base".
+- `Cone`, `Cylinder` and `BentProfile` repeated the same six fields: thickness,
+  material, grade, quantity, calibration, label. They are now `Sheet`'s, the
+  abstract base. **The outline is not in it**: a cone computes its own, it
+  cannot be given one. `FlatSheet` has the outline, `BentPanel` extends it.
+  `Section` stays out: a view, with only the thickness in common.
+- A sheet with no bends is a `FlatSheet`; a `BentPanel` with no wall is refused,
+  as a `BentProfile` with one flange is: each name says what the thing is.
+- The bend calculation left `BentProfile.develop()` for `develop_chain()`: a row
+  of flanges and bends laid flat, used by the profile and by each side of a
+  panel. A profile is **not** built as a panel with two walls, though a U is
+  one: on a Z or an L the choice of the base would be arbitrary. The
+  equivalence is a test instead (`TestSameAsProfile`).
+- **Generators and `Bend` take arguments by name only** (Federico). Functions
+  keep topo's rule, data positional and options by name (topo D175); not yet
+  applied to all of snapbend's, see `TODO.md`. No other project passed
+  arguments to the classes by position (checked).
+- D97 closed on the way: `Bend.k_factor` is honoured in `BentProfile` too,
+  `rule="esplicito"`; a measured value still wins, `inside_sum` ignores it.
+
+### D105 — `BentPanel`: boxes and bends on more axes (Federico, 24 Dec 2026)
+- **The model is a star**: a convex base with any number of sides, on each a
+  wall and possibly a lip. A box is the case with four, an octagon the one with
+  eight. The base does not move: its coordinates on the flat are those on the
+  folded part. Centerline inside (D1); `from_external()` and `box()` take the
+  outside dimensions, never ambiguous here because every bend folds the same way.
+- **Walls** meet edge to edge on the inner corner by default (the groove outside
+  is for the weld); `covers=True` makes one run over the thickness of the other,
+  only at 90°.
+- **Three clearances, all 0 by default** (Federico): `gap` edge to edge and
+  between mitred lips, `short_margin` for the wall or lip that stops before
+  another, `cover_margin` for the wall that covers. Each moves only its own
+  edge, they never add up. Negative ones are refused.
+- **Reliefs**: abstract `Relief`, with `RoundRelief` (default), `SquareRelief`,
+  `OblongRelief`. A shape says what it contains, where a ray leaves it and its
+  border; the rest is common. Sizes not given come from the bend: the round one
+  is as wide as the bent zone. Measured with the default calibration: two walls
+  closed on the inner corner each enter the other's bent zone, so a relief is
+  needed. The oblong is a parabola on the bisector, wanted by Federico because
+  there is less to fill with the weld; it is written as a quadratic spline, which
+  is that parabola exactly, since `topo.load_geometry` has no parabola.
+- A client project has a relief of its own that looks for corners on a drawing.
+  It stays there; nothing was taken from it. Here the corner is built, not found.
+- **Lips** are mitred by default, or one "short" against one "full".
+- **A design error is said, not fixed**: walls and lips that share space on the
+  folded part give a `UserWarning`, `flat.warnings`, and a `WARNING` line in the
+  notes of the DXF. Federico: the CAM says nothing in this case and wrong parts
+  get cut. Bends are taken as sharp in the check.
+- Left out on purpose, refused with a message: bends not at 90°, a third flange,
+  concave bases, `inside_sum`. A lip always folds inwards.
+
 ### D106 — the tree of an edited cluster is written by topo: `Cluster.update_tree()` (24 Dec 2026, branch `topo-update-tree`, trial of topo 1.2)
 - `depth` and `parent` are no longer written by hand in `flat/detect.py` and
   `flat/edit/`: the contours are changed, then topo writes the tree. It fixes
@@ -2381,3 +2433,61 @@ astraendo dove si può".
   side only.
 - Measured old against new, 132 drawings, bend lines and random lines: the same
   areas (within 0.01 mm²), boxes and trees, but for that rule; 5.2 s against 12.4.
+
+### D108 — a hole drawn on two layers is one hole, read so by topo (24 Dec 2026, branch `topo-update-tree`, trial of topo 1.2)
+- `faces()` keeps one of two equal contours and puts the copy in `loose`, with
+  the warning `repeated-contour` (topo D391, asked by the trial of D106); the
+  labeled one stays. A 200x200 square with a circle radius 10 drawn twice is
+  39685.84 with one `Hole`, and an island no longer stops `detect_flat`.
+- **The copy of a hole leaves `loose`** (Federico): with the cut layer read as
+  `inner` it was written on `InnerContour` beside the hole, to be cut twice.
+  The warning stays. Compared by center and diameter: topo has no public "same
+  contour", and a hole is a circle; a labeled hole of another shape keeps its
+  copy in `loose`.
+- The `try` around `update_tree()` in `add_inner` stays: topo still refuses a
+  contour given twice when an edit put it there, and `add_inner` promises to
+  leave `result` untouched.
+- **A role assigned by the caller is not overruled** (Federico). `loose` now
+  has the open curves with a structural role (topo D392): a line `inner` or
+  `outer` from side to side became a bend, an open `hole` went in
+  `hole_entities` and vanished from the DXF. Now only a line without a role or
+  with role `bending` is a bend candidate, and an open `hole` stays in `loose`
+  with the warning `open-hole`. The arc of a thread is open by nature: no warning.
+- `gaps` on a triple control point is fixed in topo (D393): the hourglass of
+  `tests/flat/test_clearance.py` has its sharp tip back.
+
+### D109 — follow topo 1.2.0, its three answers applied (26 Dec 2026, branch `topo-update-tree`)
+- `cluster.add_feature` and `opened.rings()` (topo D417) replace
+  `ensure_overlay` and `_join_rings`, both deleted.
+- **The JSON of a generated part says `"generator": "snapbend"` in its header.**
+  topo refused a header field: who wrote the file is snapbend's fact.
+  `io/dxf.py` puts it in front of `topo.to_json`; `source_format` stays
+  `geometry`. `topo.save_json` + `part_fields` on a part that was read does not
+  write it: nobody generated that part.
+- **`topo_gaps.near` keeps its sampled check, now for speed only.** Its first
+  reason, a `gap` that never returned (D103), is gone since topo 1.1.3.
+  Measured on the test drawings, 264 readings, 1878 pairs, with and without
+  `min_inner_distance`: 0.61 s with the check, 17.64 s without, the same answers.
+- `to_view_model` gives `curves`, no longer `points` (topo D414): only a test read them.
+- **`detect_flat` does not call `topo.rejoin_sides`** (Federico): it takes steps
+  away, but a small notch has the same shape. The caller decides.
+- topo is on PyPI as `g-topo`; snapbend needs `g-topo[dxf]>=1.2`. It stays out of
+  the dependencies: the calculation does not need it (D43).
+
+### D110 — a hole on the edge is `Invalid`; `widen_gaps` moves only free-form curves (Federico, 26 Dec 2026; reopens D76 and D92)
+- **An unlabeled inner with a curved side that touches the outer is `Invalid`**,
+  reason `inner-touches-outer`, with its own warning, limit or not. Before, its
+  sides went to `loose` like the ring of bends of a tray (D76): not cut, the area
+  counted it as material, and only topo's `crossing` said something. Federico:
+  a hole on the edge is a mistake, so it is not read as a good hole either. A
+  ring of straight sides alone is still read as bends; a square window on the
+  edge has the same shape and goes the same way.
+- **`widen_gaps` never moves a hole, a slot or a window** (Federico: "i fori non
+  vanno spostati", it is for organic figures). D92 translated them whole. In a
+  strip 30 wide with a hole 20 in the middle, 5 mm a side, asking 8 left 8 and
+  2, asking 10 put it on the edge, asking 12 out of the part with a
+  `ValueError` and the part half changed. Now they stay and are reported.
+- **A free-form curve with no room stays as drawn**: if its narrowest gap would
+  end smaller than it was, or it would cross or swallow another cut, it is held
+  and the others are widened around it.
+- A gap exactly equal to `min_gap` is no longer reported.

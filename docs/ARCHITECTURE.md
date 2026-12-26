@@ -23,7 +23,7 @@ non il codice.
   fori sulle viste come notazione del disegno.
 - **snapbend** (questo repo) — sa cosa sia la lamiera piegata. Tre lavori:
   **calcolare** uno sviluppo da parametri (`Cone`, `Cylinder`,
-  `BentProfile`), **leggere** un contorno per capire se è lamiera
+  `BentProfile`, `BentPanel`, `FlatSheet`: tutti `Sheet`), **leggere** un contorno per capire se è lamiera
   piegata e con che misure (`read_section`), e **leggere un file di
   taglio** sopra `topo.heal()` — fori, svasature, filettati, pieghe,
   incisioni (`snapbend.flat`).

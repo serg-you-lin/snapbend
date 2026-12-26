@@ -1,7 +1,7 @@
 # snapbend — working agreement
 
 Sheet-metal engine on top of topo. Three jobs: **compute** a flat pattern from
-parameters (`Cone`, `Cylinder`, `BentProfile`, pure math, zero dependencies),
+parameters (`Cone`, `Cylinder`, `BentProfile`, `BentPanel`, pure math, zero dependencies),
 **read** a contour to tell whether it is a bent sheet and with what measures
 (`read_section`), and **read a flat cutting file** on top of `topo.heal()` —
 holes, countersinks, threaded holes, bends, engraving (`snapbend.flat`, needs

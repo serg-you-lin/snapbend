@@ -16,7 +16,7 @@ import topo
 
 from ..model import Hole, HOLE_TYPE_PLAIN
 from ..roles import HOLE
-from ..topo_gaps import ensure_overlay, near
+from ..topo_gaps import near
 from .common import check_positive, voids
 
 
@@ -40,7 +40,7 @@ def add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) 
         confidence=1.0, source="labeled",
     )
     cluster = _part_around(result, hole, f"add_hole(): the hole at ({x:.3f}, {y:.3f})")
-    ensure_overlay(cluster).add("holes", hole)
+    cluster.add_feature("holes", hole)
     return result
 
 

@@ -9,8 +9,8 @@ Gli script che usano la calibrazione `tipo_misurato` (04, 05, 07, 08, 10)
 la leggono dalla cartella officina scelta con `set_officina` (MAP D60, D62);
 `05` la prende come argomento.
 
-Quelli che generano il DXF richiedono topo installato a fianco
-(`pip install -e <percorso a topo>`); il resto gira liscio.
+Quelli che generano il DXF richiedono topo
+(`pip install "g-topo[dxf]>=1.2"`); il resto gira liscio.
 
 | script | area API | cosa mostra |
 |---|---|---|
@@ -32,6 +32,7 @@ Quelli che generano il DXF richiedono topo installato a fianco
 | `16_add_cutouts.py` | `FlatGeometry.add_hole`, `.add_inner` | holes and a slot added to a generated L (D101): positions quoted on the bent part, carried onto the development by `FlatFlange.position()`; then a hole off the part, refused. Writes to `_debug/`, outside the repo |
 | `17_corners.py` | `FlatGeometry.chamfer_corners`, `.round_corners` | the corners of an L chamfered, rounded, or one flange each way (D102), with the net width of the two free edges. Writes to `_debug/`, outside the repo |
 | `18_edit_read_part.py` | `snapbend.flat.add_hole`, `.add_inner`, `.chamfer_corners`, `.round_corners` | the same operations on a flat pattern read from a DXF (D103): before and after in two files, then a hole over another, refused. Writes to `_debug/`, outside the repo |
+| `19_panel.py` | `FlatSheet`, `BentPanel`, `PanelSide`, the reliefs | the same box with a round, square and oblong relief, walls that cover, mitred and short lips, an octagon, a sheet with no bends, and a wrong design that gives warnings (D104, D105). Writes to `_debug/`, outside the repo |
 
 ## Generatori — non sono script di esplorazione
 

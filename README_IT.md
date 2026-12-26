@@ -1,9 +1,8 @@
 # snapbend
 
-> **Stato: alpha.** Le Fasi 1–3 sono fatte (forme avvolte, profili piegati a
-> pressopiega, il layer umano con quote esterno-esterno e la vista in sezione
-> quotata). Le Fasi 4–5 (scatole / pieghe su più assi, info di piega dentro i
-> DXF TruBend) sono parcheggiate. L'API in `snapbend.__all__` è stabile; vedi
+> **Stato: alpha.** Le Fasi 1–4 sono fatte (forme avvolte, profili piegati a
+> pressopiega, scatole e pannelli con pieghe su ogni lato, il layer umano con quote esterno-esterno e la vista in sezione
+> quotata). La Fase 5 (info di piega dentro i DXF TruBend) è parcheggiata. L'API in `snapbend.__all__` è stabile; vedi
 > `docs/API.md` e `docs/ARCHITECTURE.md`.
 >
 > **Tutti i diritti riservati — nessuna licenza concessa.** Questo repo è
@@ -36,10 +35,10 @@ pip install -e .
 ```
 
 `.develop()` funziona subito, senza altro. Per `.to_dxf()` e `snapbend.flat` serve anche
-[topo](https://github.com/serg-you-lin/topo) installato a fianco (non è su PyPI):
+[topo](https://github.com/serg-you-lin/topo) dalla 1.2 in su, su PyPI come `g-topo`:
 
 ```
-pip install -e ../topo
+pip install "g-topo[dxf]>=1.2"
 ```
 
 ## Le convenzioni che contano

@@ -9,12 +9,21 @@ from snapbend import Bend, BentProfile, Cone, Cylinder
 class TestToJson(unittest.TestCase):
     """`flat.to_json` scrive il JSON dal Result in memoria, spessore da `.meta`."""
 
-    def _carica(self, flat, **kwargs):
+    def _read(self, flat, **kwargs):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "p.json")
             flat.to_json(path, **kwargs)
             with open(path, encoding="utf-8") as f:
-                return json.load(f)["clusters"][0]
+                return json.load(f)
+
+    def _carica(self, flat, **kwargs):
+        return self._read(flat, **kwargs)["clusters"][0]
+
+    def test_generator_is_in_the_header(self):
+        data = self._read(Cylinder(outer_diameter=150, height=500, thickness=2).develop(), grade="S275JR")
+        self.assertEqual(data["generator"], "snapbend")
+        self.assertEqual(data["source_format"], "geometry")
+        self.assertNotIn("generator", data["clusters"][0])
 
     def test_cylinder_prende_lo_spessore_dal_meta(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2,
@@ -46,7 +55,7 @@ class TestToJson(unittest.TestCase):
         self.assertEqual(cluster["quantity"], 6)
 
     def test_to_json_arguments_win_over_the_generator(self):
-        flat = BentProfile(flanges=[50, 80, 50], bends=[Bend(90), Bend(90)],
+        flat = BentProfile(flanges=[50, 80, 50], bends=[Bend(angle=90), Bend(angle=90)],
                            thickness=2, width=300, grade="S275JR", quantity=3).develop()
         cluster = self._carica(flat, grade="S355JR", quantity=5)
         self.assertEqual(cluster["grade"], "S355JR")

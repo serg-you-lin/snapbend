@@ -49,7 +49,12 @@ class TestViewModel(unittest.TestCase):
         self.assertTrue(cluster["features"]["engrave_lines"])
         for bl in cluster["features"]["bending_lines"]:
             self.assertFalse(bl["closed"])
-            self.assertGreaterEqual(len(bl["points"]), 2)
+            self.assertEqual([c["type"] for c in bl["curves"]], ["line"])
+        # the two bends as drawn, side to side of the 200 mm part
+        self.assertEqual([(bl["curves"][0]["start"], bl["curves"][0]["end"])
+                          for bl in cluster["features"]["bending_lines"]],
+                         [([0.0, 33.0], [200.0, 33.0]), ([0.0, 66.0], [200.0, 66.0])])
+        self.assertEqual([c["type"] for c in cluster["features"]["engrave_lines"][0]["curves"]], ["line"])
 
 
 

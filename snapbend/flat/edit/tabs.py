@@ -20,10 +20,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import topo
 from topo.tools.strips import Facing, Link, link, open_boundaries
 
-from ..topo_gaps import ensure_overlay
 from .common import check_positive
-
-_JOIN = 1e-3   # mm — two ends of the opened cuts closer than this are one point
 
 
 def _ray_point(contour, angle: float) -> Optional[Tuple[float, float]]:
@@ -65,32 +62,6 @@ def _level(k: int, windows: Dict[int, Tuple[int, object]]) -> int:
     while k in windows:
         k, n = windows[k][0], n + 1
     return n
-
-
-def _join_rings(pieces: List[list]) -> List[list]:
-    """The open chains of primitives joined head to tail into closed rings
-    (a chain is walked backwards where needed)."""
-    def ends(chain):
-        return chain[0].endpoints()[0], chain[-1].endpoints()[1]
-
-    left = [list(p) for p in pieces]
-    rings: List[list] = []
-    while left:
-        ring = left.pop(0)
-        while math.dist(ends(ring)[1], ends(ring)[0]) > _JOIN:
-            tail = ends(ring)[1]
-            for i, chain in enumerate(left):
-                head, end = ends(chain)
-                if math.dist(head, tail) <= _JOIN:
-                    ring += left.pop(i)
-                    break
-                if math.dist(end, tail) <= _JOIN:
-                    ring += [p.reversed() for p in reversed(left.pop(i))]
-                    break
-            else:
-                raise ValueError(f"tabs: an opened cut does not close at {tail}")
-        rings.append(ring)
-    return rings
 
 
 def _holds_at(item: Link, island, at, width: float) -> bool:
@@ -197,7 +168,7 @@ def _merge(result: topo.Result, host: int, island: int) -> None:
     if source.overlay is not None:
         for name in source.overlay.names():
             for item in source.features(name):
-                ensure_overlay(target).add(name, item)
+                target.add_feature(name, item)
     for thing in [*result.loose, *result.texts]:
         if getattr(thing, "cluster_ref", None) == island:
             thing.cluster_ref = host
@@ -321,9 +292,8 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
             continue
 
         opened = open_boundaries(links)
-        pieces = [chain for _, chains in opened.boundaries for chain in chains] + [[s] for s in opened.sides]
         cuts = [topo.Contour.from_segments(ring, topo.model.ContourRole.INNER)
-                for ring in _join_rings(pieces)]
+                for ring in opened.rings()]
         touched = {id(c) for c, _ in opened.boundaries}
         if id(window) in touched:
             host.inners.remove(window)

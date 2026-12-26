@@ -1,12 +1,12 @@
 """
 tests/flat/test_clearance.py
 
-`widen_gaps(result, min_gap)` (MAP.md D92): every minimum of
-`topo.geometry.gaps` under `min_gap` brought to `min_gap`. The outer stays,
-two inners move half each, a spline is deformed locally (same knots, same
-control-point count), any other boundary is translated whole. Panels built
-like smoother's test panels: a cubic spline with 4 aligned control points is
-straight there, so the widths are known exactly.
+`widen_gaps(result, min_gap)` (MAP.md D92, D110): the gaps under `min_gap` are
+widened by deforming the free-form curves (same knots, same control-point
+count), two curves half each. The outer, holes, slots and windows never move,
+and a curve with no room stays as drawn. Panels built like smoother's test
+panels: a cubic spline with 4 aligned control points is straight there, so the
+widths are known exactly.
 """
 import math
 import unittest
@@ -29,14 +29,13 @@ def _closed_clamped(ring: list, start: int) -> BSpline:
 
 def _hourglass(cx: float, cy: float, w: float, T: float) -> BSpline:
     """Straight neck `w` wide inside one curve, a round lobe on each side.
-    smoother's panel has a sharp tip (triple control point) on the left: tips
-    are out of D92, and `topo.geometry.gaps` takes ~10 s on one (TODO.md)."""
+    The left lobe ends in a sharp tip (triple control point), as in smoother's panel."""
     a, h, H = 1.5, w / 2, 1.5 * T + 1
     ring = [
         (0, -h), (a / 3, -h), (2 * a / 3, -h), (a, -h),
         (a + 2, -H), (a + 8, -H), (a + 10, 0), (a + 8, H), (a + 2, H),
         (a, h), (2 * a / 3, h), (a / 3, h), (0, h), (-a / 3, h), (-2 * a / 3, h), (-a, h),
-        (-a - 2, H), (-a - 12, 0), (-a - 2, -H),
+        (-a - 2, H), (-a - 12, 0), (-a - 12, 0), (-a - 12, 0), (-a - 2, -H),
         (-a, -h), (-2 * a / 3, -h), (-a / 3, -h),
     ]
     return _closed_clamped([(cx + x, cy + y) for x, y in ring], 0)
@@ -115,30 +114,56 @@ class TestSplines(unittest.TestCase):
             self.assertEqual(tuple(P1[i]), tuple(P0[i]))
 
 
-class TestRigid(unittest.TestCase):
+class TestHolesNeverMove(unittest.TestCase):
 
-    def test_round_hole_is_translated_and_stays_round(self):
-        r = _result(fg.circle(5, center=(-44.5, 0)))
+    def assertUnmoved(self, result, min_gap):
+        cluster = result.clusters[0]
+        before = [list(c.segments) for c in [cluster.outer, *cluster.inners, *cluster.overlay_voids]]
+        area = cluster.area
+        widen_gaps(result, min_gap)
+        self.assertEqual([list(c.segments) for c in [cluster.outer, *cluster.inners, *cluster.overlay_voids]], before)
+        self.assertEqual(cluster.area, area)
+        self.assertEqual(set(_codes(result)), {"gap-too-narrow"})
+
+    def test_hole_near_the_edge(self):
+        self.assertUnmoved(_result(fg.circle(5, center=(-44.5, 0))), 2.0)
+
+    def test_two_holes_close_together(self):
+        self.assertUnmoved(_result(fg.circle(5, center=(-5.5, 0)), fg.circle(5, center=(5.5, 0))), 3.0)
+
+    def test_a_hole_read_by_detect_flat(self):
+        self.assertUnmoved(detect_flat(
+            topo.load_segments(fg.rectangle(100, 100) + fg.circle(5, center=(-44.5, 0))), "holes"), 2.0)
+
+    def test_hole_in_a_strip_too_narrow_for_the_request(self):
+        # 5 mm above and below; up to D109 it came out at 8 and 2, on the edge, or out of the part
+        for min_gap in (8, 10, 12):
+            with self.subTest(min_gap):
+                self.assertUnmoved(topo.heal(topo.load_segments(
+                    fg.rectangle(200, 30) + fg.circle(10))).faces(), min_gap)
+
+    def test_window_with_no_room(self):
+        self.assertUnmoved(topo.heal(topo.load_segments(
+            fg.rectangle(80, 80) + fg.rectangle(40, 40))).faces(), 45)
+
+    def test_a_gap_exactly_as_asked_is_no_warning(self):
+        r = topo.heal(topo.load_segments(fg.rectangle(200, 30) + fg.circle(10))).faces()
+        widen_gaps(r, 5.0)
+        self.assertEqual(_codes(r), [])
+
+    def test_the_curve_moves_away_from_the_hole(self):
+        r = _result(_slot(0, 0, 3), fg.circle(5, center=(0, 8.5)))
+        hole = next(c for c in r.clusters[0].inners if len(c.segments[0].endpoints()) == 0
+                    or isinstance(c.segments[0], topo.primitives.CircleSeg))
         widen_gaps(r, 2.0)
-        circle = r.clusters[0].inners[0].segments[0]
-        self.assertAlmostEqual(circle.radius, 5.0)
+        self.assertTrue(any(c is hole for c in r.clusters[0].inners))
         self.assertGreaterEqual(_narrowest(r.clusters[0]), 2.0)
-        self.assertAlmostEqual(circle.center[1], 0.0, places=9)
+        self.assertEqual(_codes(r), ["gap-widened"])
 
-    def test_two_holes_move_half_each(self):
-        r = _result(fg.circle(5, center=(-5.5, 0)), fg.circle(5, center=(5.5, 0)))
-        widen_gaps(r, 3.0)
-        xs = sorted(c.segments[0].center[0] for c in r.clusters[0].inners)
-        self.assertAlmostEqual(xs[0], -xs[1], places=9)
-        self.assertGreaterEqual(_narrowest(r.clusters[0]), 3.0)
-
-    def test_a_hole_read_by_detect_flat_moves_with_its_centre(self):
-        r = detect_flat(topo.load_segments(fg.rectangle(100, 100) + fg.circle(5, center=(-44.5, 0))),
-                        "holes")
-        widen_gaps(r, 2.0)
-        hole = r.clusters[0].features("holes")[0]
-        self.assertEqual(hole.center, hole.segments[0].center)
-        self.assertGreaterEqual(_narrowest(r.clusters[0]), 2.0)
+    def test_a_curve_with_no_room_stays_as_drawn(self):
+        # 0.5 mm from a hole on each side: 5 mm each would push its two walls across each other
+        r = _result(_slot(0, 0, 3), fg.circle(5, center=(0, 8.5)), fg.circle(5, center=(0, -8.5)))
+        self.assertUnmoved(r, 5.0)
 
     def test_a_narrow_slot_of_lines_and_arcs_is_reported_not_moved(self):
         stadium = fg.stadium(10, 1)

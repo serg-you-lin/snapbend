@@ -216,12 +216,33 @@ class TestBendResult(unittest.TestCase):
         self.assertIn("DIN 6935", fell_back.source)
 
 
+class TestExplicitK(unittest.TestCase):
+    """`Bend.k_factor` in a `BentProfile` (MAP.md D97)."""
+
+    def develop(self, bend, calibration="default"):
+        return BentProfile(flanges=[50, 80], bends=[bend], thickness=2, width=100,
+                           calibration=calibration).develop()
+
+    def test_it_is_honoured(self):
+        flat = self.develop(Bend(angle=90, radius=2, k_factor=0.45))
+        self.assertEqual((flat.bends[0].rule, flat.bends[0].k_factor), ("esplicito", 0.45))
+        # neutral fibre: the two straight pieces and the arc at R + K*T
+        self.assertAlmostEqual(flat.meta["total_length"], 50 + 80 - 2 * 3 + math.pi / 2 * 2.9)
+
+    def test_a_measured_value_wins(self):
+        measured = Calibration({"nome": "x", "cava_per_spessore": {"2": 16}, "misurati": [
+            {"spessore": 2, "cava": 16, "angolo": 90, "accorciamento_esterno": 3.9}]})
+        flat = self.develop(Bend(angle=90, k_factor=0.45), measured)
+        self.assertEqual((flat.bends[0].rule, flat.bends[0].k_factor), ("misurato", None))
+        self.assertAlmostEqual(flat.meta["total_length"], 130 - 1.9)
+
+
 class TestBentProfileValidation(unittest.TestCase):
 
     def test_mismatched_bends_count_raises(self):
         with self.assertRaises(ValueError):
             BentProfile(
-                flanges=[50, 80, 50], bends=[Bend(90, 2)],
+                flanges=[50, 80, 50], bends=[Bend(angle=90, radius=2)],
                 thickness=2, width=200,
             ).develop()
 
@@ -232,13 +253,13 @@ class TestBentProfileValidation(unittest.TestCase):
     def test_non_positive_flange_raises(self):
         with self.assertRaises(ValueError):
             BentProfile(
-                flanges=[0, 80], bends=[Bend(90, 2)], thickness=2, width=200,
+                flanges=[0, 80], bends=[Bend(angle=90, radius=2)], thickness=2, width=200,
             ).develop()
 
     def test_flange_too_short_for_setback_raises(self):
         with self.assertRaises(ValueError):
             BentProfile(
-                flanges=[1, 80], bends=[Bend(90, radius=50)], thickness=2, width=200,
+                flanges=[1, 80], bends=[Bend(angle=90, radius=50)], thickness=2, width=200,
             ).develop()
 
     def test_bend_angle_out_of_range_raises(self):

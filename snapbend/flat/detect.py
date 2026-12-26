@@ -25,7 +25,7 @@ from .model import (
 )
 from .holes import is_threaded_hole
 from .thresholds import HOLE_DIAMETER_THRESHOLD
-from .topo_gaps import ensure_overlay, near
+from .topo_gaps import TOUCH, near
 
 # Tolleranza per raggruppare le bending line collineari in un'unica piega
 # logica. Era `_BENDING_GROUP_TOLERANCE` su `Cluster.summary` prima del
@@ -93,18 +93,20 @@ _ROLE_TO_HOLE_TYPE = {
 
 def _release_touching_rings(result: topo.Result) -> None:
     """
-    Un `inner` senza ruolo che tocca l'outer non è un contorno interno del
-    pezzo: un vuoto non può avere bordo in comune con l'esterno. È un anello
-    di tratti non-contorno che topo ha chiuso da sé (vaschetta: le quattro
-    pieghe attorno alla base). Si toglie da `cluster.inners` e i suoi lati
-    tornano in `result.loose`, una `OpenCurve` per lato: ci arrivano le lane
-    come per ogni altra curva sciolta, senza un secondo percorso con gli
-    stessi criteri. I discendenti salgono di un livello (`update_tree`). Un
-    inner con un ruolo deciso (un foro etichettato) non si tocca.
+    An unlabeled `inner` made of straight sides alone that touches the outer is
+    no inner contour: it is a ring of non-contour strokes that topo closed by
+    itself (a tray: the four bends around the base). It leaves
+    `cluster.inners` and its sides go back to `result.loose`, one `OpenCurve`
+    each, where the lanes find them like any other loose curve. What lies in it
+    rises by one level (`update_tree`). A ring with a curved side is no ring of
+    bends: `_mark_invalid_inners` takes it (MAP.md D110). An inner with a role
+    of its own (a labeled hole) is not touched.
     """
     for index, cluster in enumerate(result.clusters):
         for ring in list(cluster.inners):
             if ring.depth != 1 or ring.role != topo.model.ContourRole.INNER:
+                continue
+            if not all(isinstance(s, topo.primitives.LineSeg) for s in ring.segments):
                 continue
             if near(ring, cluster.outer) is None:
                 continue
@@ -183,31 +185,39 @@ def _split_islands(result: topo.Result, max_drill_diameter: float) -> None:
                     curve.cluster_ref = new_index
 
 
-def _mark_invalid_inners(result: topo.Result, min_distance: float) -> None:
+def _mark_invalid_inners(result: topo.Result, min_distance: Optional[float]) -> None:
     """
-    Un `inner` senza ruolo a meno di `min_distance` mm dall'outer (misura:
-    `topo.geometry.gap`) diventa un `Invalid(reason="inner-too-close")` in
-    `cluster.overlay["invalid"]`, e sparisce da `cluster.inners` come un foro
-    promosso: non è più un foro candidato e nel DXF va sul layer `Invalid`.
-    Resta un vuoto (`is_void`), l'area netta non cambia. La soglia è del
-    chiamante, snapbend non ne ha una. Un inner con un ruolo deciso dal
-    chiamante non si tocca. Un `Diagnostic` dice dove, in `result.warnings`.
+    An unlabeled `inner` that touches the outer, or is closer to it than
+    `min_distance` mm (`topo.geometry.gap`; None = no limit, the caller's
+    choice), becomes an `Invalid` in `cluster.overlay["invalid"]`, reason
+    `inner-touches-outer` or `inner-too-close`, and leaves `cluster.inners`: it
+    is no hole candidate and is written on the layer `Invalid`. It stays a void
+    (`is_void`): the net area does not change. An inner with a role given by
+    the caller is not touched. One `Diagnostic` per reason says where.
 
     The unlabeled contours nested in it (the bottom of a countersink: islands
     are already parts of their own) go with it, on the same layer, and are no
     hole candidates. The void is the innermost one, as in a countersink read as
     a `Hole`: the net area is the same with or without the limit.
     """
-    from .model import Invalid, REASON_INNER_TOO_CLOSE
-    points = []
+    from .model import Invalid, REASON_INNER_TOO_CLOSE, REASON_INNER_TOUCHES_OUTER
+    limit = max(min_distance or 0.0, TOUCH)
+    points = {REASON_INNER_TOUCHES_OUTER: [], REASON_INNER_TOO_CLOSE: []}
     for cluster in result.clusters:
-        close = {}       # id(contour) -> its distance from the outer
+        close = {}       # id(contour) -> (reason, its distance from the outer)
         for inner in cluster.inners:
             if inner.depth == 1 and inner.role == topo.model.ContourRole.INNER:
-                gap = near(inner, cluster.outer, min_distance)
-                if gap is not None and gap.distance < min_distance:
-                    close[id(inner)] = gap.distance
-                    points.append(gap.on_a)
+                gap = near(inner, cluster.outer, limit)
+                if gap is None:
+                    continue
+                if gap.distance <= TOUCH:
+                    reason = REASON_INNER_TOUCHES_OUTER
+                elif gap.distance < limit:
+                    reason = REASON_INNER_TOO_CLOSE
+                else:
+                    continue
+                close[id(inner)] = (reason, gap.distance)
+                points[reason].append(gap.on_a)
         unlabeled = (topo.model.ContourRole.UNKNOWN, topo.model.ContourRole.INNER)
         holders = {id(i.parent) for i in cluster.inners if i.role in unlabeled}
         kept = []
@@ -218,17 +228,26 @@ def _mark_invalid_inners(result: topo.Result, min_distance: float) -> None:
             if ring is None or inner.role not in unlabeled:
                 kept.append(inner)
                 continue
-            ensure_overlay(cluster).add("invalid", Invalid(
+            reason, distance = close[id(ring)]
+            cluster.add_feature("invalid", Invalid(
                 role=INVALID, segments=list(inner.segments), styles=list(inner.styles or []),
-                reason=REASON_INNER_TOO_CLOSE, distance=close[id(ring)], void=id(inner) not in holders,
+                reason=reason, distance=distance, void=id(inner) not in holders,
             ))
         cluster.inners = kept
-    if points:
+    touching, too_close = points[REASON_INNER_TOUCHES_OUTER], points[REASON_INNER_TOO_CLOSE]
+    if touching:
+        result.warnings.append(topo.Diagnostic(
+            REASON_INNER_TOUCHES_OUTER,
+            f"{len(touching)} inner contour(s) on the edge of the part, in the overlay as 'invalid'",
+            points=touching,
+            help="move it inside the part in the drawing, or make it a notch of the outer",
+        ))
+    if too_close:
         result.warnings.append(topo.Diagnostic(
             REASON_INNER_TOO_CLOSE,
-            f"{len(points)} inner contour(s) closer than {min_distance} mm to the outer, "
+            f"{len(too_close)} inner contour(s) closer than {min_distance} mm to the outer, "
             f"in the overlay as 'invalid'",
-            points=points,
+            points=too_close,
             help="detect_flat(result, min_inner_distance=...) with a smaller limit",
         ))
 
@@ -277,8 +296,11 @@ def detect_flat(
     interno senza ruolo più vicino di così all'outer diventa un
     `Invalid` in `cluster.overlay["invalid"]` (layer `Invalid`) e non un foro. È la scelta
     del chiamante, snapbend non ne propone una: nessun valore, nessun
-    controllo. Diverso dal "tocca" (distanza <= 1e-6), che è sempre invalido
-    e sempre letto (un anello che tocca l'outer torna in `loose`).
+    controllo.
+
+    An unlabeled inner that touches the outer needs no limit: with a curved side
+    it is always `Invalid`, reason `inner-touches-outer`; made of straight
+    sides alone it is read as a ring of bends, back in `loose` (MAP.md D110).
     """
     result = topo.heal(_merge_engrave_copies(doc), max_gap=max_gap, label=label,
                        source_file=source_file, is_structural=is_structural).faces()
@@ -322,15 +344,38 @@ def _detect_in_result(
     _release_touching_rings(result)
     _split_islands(result, max_drill_diameter)
     _detect_labeled(result)
-    if min_inner_distance is not None:
-        _mark_invalid_inners(result, min_inner_distance)
+    _mark_invalid_inners(result, min_inner_distance)
     if "bending" in feats:
         _detect_bending(result, bending_tolerance=bending_tolerance)
     if "engrave" in feats:
         _detect_engrave(result, engrave_tolerance=engrave_tolerance)
     if "holes" in feats:
         _detect_holes(result, max_drill_diameter=max_drill_diameter)
+    _drop_hole_copies(result)
     return result
+
+
+def _drop_hole_copies(result: topo.Result) -> None:
+    """
+    A circle given twice is one contour in `faces()`, with the copy in
+    `loose` (topo D391). When the one kept is a `Hole` the copy leaves
+    `loose`, or it would be written beside the hole and cut twice; topo's
+    `repeated-contour` warning stays. The ring of a countersink counts too.
+    Only copies without a role or with a structural one: an engraving on the
+    edge of a hole is an engraving.
+    """
+    holes = [(h.center, d) for c in result.clusters for h in c.features("holes")
+             for d in (h.diameter, h.outer_diameter) if d]
+
+    def is_copy(curve) -> bool:
+        if not isinstance(curve, topo.model.ClosedCurve) or not (
+                curve.role == topo.model.ContourRole.UNKNOWN or is_structural(curve.role)):
+            return False
+        dia, center = _circle(curve)
+        return dia is not None and any(
+            math.dist(center, c) + abs(dia - d) / 2 <= topo.precision.SAME_POINT for c, d in holes)
+
+    result.loose = [curve for curve in result.loose if not is_copy(curve)]
 
 
 def _in_void(cluster: topo.Cluster, point) -> bool:
@@ -449,6 +494,21 @@ def _bend_strokes(proxy, result: topo.Result) -> list:
     return strokes
 
 
+def _warn_open_hole(curve, result: topo.Result) -> None:
+    """An open curve with a hole role is no hole: it stays in `loose`, with a
+    warning. Not the arc of a thread, which is open by nature."""
+    if isinstance(curve, topo.model.ClosedCurve):
+        return
+    if curve.role == THREADED_HOLE and all(
+            isinstance(s, topo.primitives.CircleSeg) for s in curve.segments):
+        return
+    result.warnings.append(topo.Diagnostic(
+        "open-hole",
+        f"open curve with role {topo.model.role_str(curve.role)}, left in result.loose",
+        points=_proxy_pts(curve)[:1],
+    ))
+
+
 def _detect_labeled(result: topo.Result) -> None:
     classified_ids = set()
 
@@ -459,6 +519,11 @@ def _detect_labeled(result: topo.Result) -> None:
         if proxy.role not in _DETECT_KNOWN_ROLES:
             # Arredo del disegno o ruolo di un consumatore: resta in `loose`,
             # geometria e ruolo intatti, riscritto in output (D27, D30).
+            continue
+        if is_structural(proxy.role):
+            # a hole is a contour of a cluster, read below: here there are
+            # only open curves and copies (topo D391, D392)
+            _warn_open_hole(proxy, result)
             continue
 
         is_closed = isinstance(proxy, topo.model.ClosedCurve)
@@ -519,7 +584,7 @@ def _detect_labeled(result: topo.Result) -> None:
             # assegnato da role_rules diventa un Hole a prescindere dai
             # `features` richiesti (D15).
             if inner.role in _LABELED_HOLE_ROLES:
-                ensure_overlay(cluster).add("holes", _labeled_hole_from_contour(inner))
+                cluster.add_feature("holes", _labeled_hole_from_contour(inner))
                 continue
 
             if inner.role == topo.model.ContourRole.UNKNOWN or topo.model.is_structural_role(inner.role):
@@ -585,11 +650,13 @@ def _detect_bending(result: topo.Result, bending_tolerance: float = 1.0) -> None
     i tratti sulla stessa retta separati solo da vuoti valgono come una
     piega: la retta che li unisce deve attraversare il pezzo, e sul layer
     vanno i tratti disegnati (snapbend MAP.md D53).
+
+    A line with another role assigned by the caller is no candidate (D108).
     """
     leftovers: dict = {}   # id(cluster) -> [(start, end, proxy)]
 
     for proxy in list(result.loose):
-        if proxy.cluster_ref is None:
+        if proxy.cluster_ref is None or proxy.role not in (topo.model.ContourRole.UNKNOWN, BEND):
             continue
         pts = _proxy_pts(proxy)
         if len(pts) != 2:   # una retta ha due punti (topo D176)
@@ -735,7 +802,7 @@ def _promote_geometric_holes(cluster: topo.Cluster,
             continue
         hole = promoted.get(id(c))
         if hole is not None:
-            ensure_overlay(cluster).add("holes", hole)
+            cluster.add_feature("holes", hole)
         else:
             new_inners.append(c)
     cluster.inners = new_inners
@@ -843,7 +910,7 @@ def _handle_engrave_open(proxy: topo.model.OpenCurve, result: topo.Result) -> bo
     if proxy.cluster_ref is None:
         return False
     cluster = result.clusters[proxy.cluster_ref]
-    ensure_overlay(cluster).add(
+    cluster.add_feature(
         "engrave_lines", _engraving_from_open(proxy, cluster_label=cluster.label)
     )
     return True
@@ -857,13 +924,13 @@ def _handle_engrave_closed_loose(proxy, result: topo.Result) -> bool:
     if proxy.cluster_ref is None:
         return False
     cluster = result.clusters[proxy.cluster_ref]
-    ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
+    cluster.add_feature("engrave_lines", _engraving_from_closed(
         proxy, cluster_label=cluster.label))
     return True
 
 
 def _handle_engrave_closed(inner, cluster: topo.Cluster) -> None:
-    ensure_overlay(cluster).add("engrave_lines", _engraving_from_closed(
+    cluster.add_feature("engrave_lines", _engraving_from_closed(
         inner, cluster_label=cluster.label))
 
 
@@ -902,7 +969,7 @@ def _assign_to_part(ce: ClassifiedEntity, result: topo.Result) -> bool:
     owners = [c for c in result.clusters if _belongs_to_cluster(ce, c)]
     for cluster in sorted(owners, key=lambda c: topo.to_shapely(c.outer).area)[:1]:
         if work_type == "bending":
-            ensure_overlay(cluster).add(
+            cluster.add_feature(
                 "bending_lines", _bending_line_from_data(ce.data, cluster.label)
             )
 
@@ -926,7 +993,7 @@ def _write_entity(ce: ClassifiedEntity, cluster: topo.Cluster) -> None:
     work_type = ce.work_type.lower()
     if work_type == "bending":
         return
-    ensure_overlay(cluster).add(f"{work_type}_entities", {
+    cluster.add_feature(f"{work_type}_entities", {
         **ce.data,
         "confidence": ce.confidence,
         "source":     ce.source,

@@ -24,11 +24,10 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest"]
-# topo NON è qui: è un pacchetto locale, non pubblicato. Per usare
-# FlatGeometry.to_dxf() installalo a parte, es.:
-#   pip install -e ../topo
-# (MAP.md D43: un'integrazione più profonda con topo è stata provata e
-# ritrattata l'11 set 2026 — non giustificata finché "pippo" non esiste.)
+# topo is not a dependency: the calculation works without it (MAP.md D43).
+# FlatGeometry.to_dxf(), .to_json() and snapbend.flat need it; on PyPI it is
+# g-topo, version 1.2 or later (MAP.md D109):
+#   pip install "g-topo[dxf]>=1.2"
 
 [tool.setuptools.packages.find]
 where = ["."]
