@@ -87,6 +87,36 @@ class TestInnerOnTheEdge(unittest.TestCase):
         self.assertEqual((cluster.inners, cluster.features("holes"), result.loose), ([], [], []))
         self.assertAlmostEqual(cluster.area, 10000 - 25 * math.pi, places=6)
 
+    def test_hole_across_the_edge(self):
+        # centre inside, on the edge, outside: always half in and half out
+        for x in (-45, -50, -55):
+            for circles in ([fg.circle(10, center=(x, 0))],
+                            [fg.circle(10, center=(x, 0)), fg.circle(5, center=(x, 0))]):
+                with self.subTest(x=x, circles=len(circles)):
+                    result = self.read(*circles, features="all")
+                    self.assertEqual(len(result.clusters), 1)
+                    cluster = result.clusters[0]
+                    self.assertEqual([i.reason for i in cluster.features("invalid")],
+                                     ["inner-crosses-outer"] * len(circles))
+                    self.assertEqual((cluster.inners, cluster.features("holes"), result.loose), ([], [], []))
+                    self.assertAlmostEqual(cluster.area, 10000, places=6)
+                    self.assertIn("inner-crosses-outer", [w.code for w in result.warnings])
+
+    def test_a_disc_beside_the_part_is_a_part(self):
+        for x in (-60, -70):   # touching from outside, apart
+            with self.subTest(x):
+                result = self.read(fg.circle(10, center=(x, 0)))
+                self.assertEqual(len(result.clusters), 2)
+                self.assertNotIn("inner-crosses-outer", [w.code for w in result.warnings])
+
+    def test_the_other_parts_keep_their_loose_curves(self):
+        # the disc goes away: the curve of the part after it follows its new index
+        other = fg.rectangle(40, 40, center=(200, 0))
+        line = [topo.primitives.LineSeg(start=(190, 0), end=(210, 0))]
+        result = self.read(fg.circle(10, center=(-45, 0)), other, line)
+        self.assertEqual([round(c.area) for c in result.clusters], [10000, 1600])
+        self.assertEqual([c.cluster_ref for c in result.loose], [1])
+
     def test_it_goes_on_the_invalid_layer(self):
         out = topo_dxf.to_dxf(self.read(fg.circle(10, center=(-40, 0))), role_styles=ROLE_STYLES, layers=LAYERS)
         self.assertEqual([e.dxf.layer for e in out.modelspace() if e.dxftype() == "CIRCLE"], [LAYER_INVALID])

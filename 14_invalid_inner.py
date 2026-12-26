@@ -79,7 +79,7 @@ def main() -> None:
                 print("   warning:", warning.message)
 
     # il DXF dell'ultimo caso: gli invalidi sono sul loro layer
-    out = topo_dxf.to_dxf(result, doc, role_styles=ROLE_STYLES, layers=LAYERS)
+    out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
     out.saveas(OUTPUT_DIR / "14_invalid_inner.dxf")
     layers = Counter(e.dxf.layer for e in out.modelspace())
     print("\nlayer nel DXF:", dict(layers))
@@ -90,7 +90,7 @@ def main() -> None:
     cluster = result.clusters[0]
     print(f"inner={len(cluster.inners)}, pieghe={len(cluster.features('bending_lines'))}, "
           f"loose={len(result.loose)}, area={cluster.area:.1f} mm²")
-    topo_dxf.to_dxf(result, doc, role_styles=ROLE_STYLES, layers=LAYERS) \
+    topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS) \
         .saveas(OUTPUT_DIR / "14_vaschetta.dxf")
 
     print(f"\nFile in {OUTPUT_DIR}")

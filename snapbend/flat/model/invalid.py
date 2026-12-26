@@ -16,6 +16,7 @@ from .render import RenderContour
 
 REASON_INNER_TOO_CLOSE = "inner-too-close"
 REASON_INNER_TOUCHES_OUTER = "inner-touches-outer"
+REASON_INNER_CROSSES_OUTER = "inner-crosses-outer"
 
 
 @dataclass

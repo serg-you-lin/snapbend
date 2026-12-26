@@ -20,6 +20,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import topo
 from topo.tools.strips import Facing, Link, link, open_boundaries
 
+from ..topo_gaps import drop_clusters
 from .common import check_positive
 
 
@@ -174,20 +175,6 @@ def _merge(result: topo.Result, host: int, island: int) -> None:
             thing.cluster_ref = host
 
 
-def _drop_clusters(result: topo.Result, gone: set) -> None:
-    """Removes the clusters in `gone` and renumbers every `cluster_ref`."""
-    new_index, kept = {}, []
-    for k, cluster in enumerate(result.clusters):
-        if k not in gone:
-            new_index[k] = len(kept)
-            kept.append(cluster)
-    result.clusters[:] = kept
-    for thing in [*result.loose, *result.texts]:
-        ref = getattr(thing, "cluster_ref", None)
-        if ref is not None:
-            thing.cluster_ref = new_index.get(ref)
-
-
 def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
              min_size: float = 1.0,
              points: Optional[Sequence[Tuple[float, float]]] = None,
@@ -308,5 +295,5 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
 
     for h in changed - gone:
         result.clusters[h].update_tree()
-    _drop_clusters(result, gone)
+    drop_clusters(result, gone)
     return result

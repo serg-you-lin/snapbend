@@ -25,7 +25,7 @@ from .model import (
 )
 from .holes import is_threaded_hole
 from .thresholds import HOLE_DIAMETER_THRESHOLD
-from .topo_gaps import TOUCH, near
+from .topo_gaps import TOUCH, drop_clusters, near
 
 # Tolleranza per raggruppare le bending line collineari in un'unica piega
 # logica. Era `_BENDING_GROUP_TOLERANCE` su `Cluster.summary` prima del
@@ -117,6 +117,52 @@ def _release_touching_rings(result: topo.Result) -> None:
                                      segments=[seg], cluster_ref=index)
                 for seg in ring.segments
             ]
+
+
+def _mark_crossing_holes(result: topo.Result) -> None:
+    """
+    A circle across the edge of a larger part, half in and half out, is a hole
+    drawn wrong, not a part: topo reads it as a cluster of its own, being inside
+    nothing. It becomes an `Invalid` of that part, reason `inner-crosses-outer`,
+    with what lies in it (the bottom of a countersink), and its cluster goes
+    away (MAP.md D111). It is no void: how much material it was meant to take
+    is unknown, so the area of the part stays the one of its outer. A circle
+    that touches the part from outside is a part.
+    """
+    from .model import Invalid, REASON_INNER_CROSSES_OUTER
+    outers = [topo.to_shapely(c.outer) for c in result.clusters]
+    hosts = {}       # index of the circle -> index of the part it crosses
+    points = []
+    for k, cluster in enumerate(result.clusters):
+        diameter, center = _circle(cluster.outer)
+        if diameter is None:
+            continue
+        crossed = [h for h, other in enumerate(result.clusters)
+                   if h != k and other.outer.area > cluster.outer.area
+                   and (outers[h].overlaps(outers[k])
+                        or (other.outer.contains(center) and near(cluster.outer, other.outer) is not None))]
+        if crossed:
+            hosts[k] = max(crossed, key=lambda h: outers[h].intersection(outers[k]).area)
+            points.append(center)
+    for k, host in hosts.items():
+        while host in hosts:        # a circle across a circle across a part
+            host = hosts[host]
+        for contour in [result.clusters[k].outer, *result.clusters[k].inners]:
+            result.clusters[host].add_feature("invalid", Invalid(
+                role=INVALID, segments=list(contour.segments), styles=list(contour.styles or []),
+                reason=REASON_INNER_CROSSES_OUTER, distance=0.0, void=False,
+            ))
+        for thing in [*result.loose, *result.texts]:
+            if getattr(thing, "cluster_ref", None) == k:
+                thing.cluster_ref = host
+    if hosts:
+        drop_clusters(result, set(hosts))
+        result.warnings.append(topo.Diagnostic(
+            REASON_INNER_CROSSES_OUTER,
+            f"{len(points)} hole(s) across the edge of the part, in the overlay as 'invalid'",
+            points=points,
+            help="move it inside the part in the drawing, or make it a notch of the outer",
+        ))
 
 
 def _is_countersink_bottom(inner, max_drill_diameter: float) -> bool:
@@ -301,6 +347,8 @@ def detect_flat(
     An unlabeled inner that touches the outer needs no limit: with a curved side
     it is always `Invalid`, reason `inner-touches-outer`; made of straight
     sides alone it is read as a ring of bends, back in `loose` (MAP.md D110).
+    A circle across the edge is always `Invalid` too, reason
+    `inner-crosses-outer`, and no part of its own (MAP.md D111).
     """
     result = topo.heal(_merge_engrave_copies(doc), max_gap=max_gap, label=label,
                        source_file=source_file, is_structural=is_structural).faces()
@@ -342,6 +390,7 @@ def _detect_in_result(
     feats = _normalize_features(features)
 
     _release_touching_rings(result)
+    _mark_crossing_holes(result)
     _split_islands(result, max_drill_diameter)
     _detect_labeled(result)
     _mark_invalid_inners(result, min_inner_distance)

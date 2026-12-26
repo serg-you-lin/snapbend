@@ -26,3 +26,17 @@ def near(a, b, limit: float = TOUCH) -> Optional[topo.geometry.Gap]:
         return None
     gap = topo.geometry.gap(a, b)
     return gap if gap.distance <= limit else None
+
+
+def drop_clusters(result: topo.Result, gone: set) -> None:
+    """Removes the clusters in `gone` and renumbers every `cluster_ref`."""
+    new_index, kept = {}, []
+    for k, cluster in enumerate(result.clusters):
+        if k not in gone:
+            new_index[k] = len(kept)
+            kept.append(cluster)
+    result.clusters[:] = kept
+    for thing in [*result.loose, *result.texts]:
+        ref = getattr(thing, "cluster_ref", None)
+        if ref is not None:
+            thing.cluster_ref = new_index.get(ref)

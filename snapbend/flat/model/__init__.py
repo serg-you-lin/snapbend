@@ -14,7 +14,7 @@ from .hole import (
 )
 from .bending_line import BendingLine
 from .engraving import Engraving
-from .invalid import Invalid, REASON_INNER_TOO_CLOSE, REASON_INNER_TOUCHES_OUTER
+from .invalid import Invalid, REASON_INNER_CROSSES_OUTER, REASON_INNER_TOO_CLOSE, REASON_INNER_TOUCHES_OUTER
 from .classified import ClassifiedEntity
 from .render import RenderContour
 
@@ -30,6 +30,7 @@ __all__ = [
     "Invalid",
     "REASON_INNER_TOO_CLOSE",
     "REASON_INNER_TOUCHES_OUTER",
+    "REASON_INNER_CROSSES_OUTER",
     "ClassifiedEntity",
     "RenderContour",
 ]
