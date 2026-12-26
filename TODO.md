@@ -47,6 +47,20 @@ file).
 
 ## `BentPanel` (MAP.md D105)
 
+- [ ] **Corner reliefs of a flat that was read: find them, change them**
+  (Federico, 26 Dec 2026; reopens in D105 "a client project has a relief of its
+  own that looks for corners on a drawing, it stays there"). Default `keep`:
+  nothing is touched. Changed on request, all corners or some. What is not
+  known is never guessed: with a size given by the caller, thickness and bent
+  zone are not needed (`core/relief.py` uses them only for sizes left at `None`);
+  with the shape alone, start from the size of the relief already there (to try
+  on real flats); no relief there and no size, stop and say what is missing.
+  Without the thickness, warn that it cannot check that the bends are free.
+  Missing: the corner found on a read outer, the old relief taken out, the new
+  one joined. Start from two or three real flats of Federico's.
+- [ ] **The same for the overlap of the walls** on a flat that was read, after the
+  reliefs: it moves the edge of a whole wall. "Move this edge by N mm" needs
+  nothing else; "make it cover right" needs the thickness.
 - [ ] When a real case asks: walls not at 90° (hopper, the walls become
   trapezoids), a lip folded outwards, a third flange, a flange on the end of a
   wall (rivet tab: a tree, no longer a star), `inside_sum`.

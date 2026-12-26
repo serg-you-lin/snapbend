@@ -32,11 +32,11 @@ def panels():
     yield BentPanel.box(**BOX, relief=SquareRelief(), label="03_box_square")
     yield BentPanel.box(**BOX, relief=OblongRelief(), label="04_box_oblong")
     yield BentPanel.from_external(
-        outline=BASE, thickness=3, short_margin=0.5, relief=OblongRelief(), label="05_box_two_walls_cover",
+        outline=BASE, thickness=3, relief=OblongRelief(), label="05_box_two_walls_cover",
         sides=[PanelSide(flanges=[50], covers=k % 2 == 0) for k in range(4)])
     yield BentPanel.box(**BOX, lip=20, gap=0.5, relief=OblongRelief(), label="06_box_mitred_lips")
     yield BentPanel.from_external(
-        outline=BASE, thickness=3, short_margin=0.5, relief=OblongRelief(), label="07_box_short_lips",
+        outline=BASE, thickness=3, relief=OblongRelief(), label="07_box_short_lips",
         sides=[PanelSide(flanges=[50, 20], lip="full" if k % 2 == 0 else "short") for k in range(4)])
     yield BentPanel.from_external(
         outline=octagon(300), thickness=3, gap=0.5, relief=OblongRelief(), label="08_octagon",
