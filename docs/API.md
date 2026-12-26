@@ -73,12 +73,17 @@ flat.to_dxf("box.dxf")
 ```python
 RoundRelief(*, diameter=None)
 SquareRelief(*, side=None)
-OblongRelief(*, width=None, depth=None)    # a parabola on the bisector
+OblongRelief(*, width=None, depth=None)    # a parabola on the bisector: the torn corner
 ```
 
 The corner relief of a `BentPanel`, on the crossing of two bend lines. A size left
 at `None` is computed from the bend. `Relief` is abstract: a new shape defines
 `_contains`, `_exit` and `_border`. **Raises** `ValueError` on a size ≤ 0.
+
+The oblong one is a true parabola (D112): an entity `{"type": "parabola", "vertex",
+"focus", "start_param", "end_param"}` in `FlatGeometry.entities`, a `ParabolaSeg` in
+the `Result`. DXF has no parabola: there it is a `SPLINE` of degree 2 with 3
+control points, the same curve.
 
 ### `Cone`
 
@@ -839,6 +844,9 @@ the lines that touch a part change its contour and its area.
     `inner-touches-outer`, layer `Invalid`, with a warning that says where. Of
     straight sides alone it is a ring of bends (the four around the base of a
     tray): its sides go back to `loose` and the bending lane reads them.
+  - **a circle across the edge of a larger part** (D111) is a hole drawn wrong,
+    not a part: `Invalid`, reason `inner-crosses-outer`, `void=False` (the area of
+    the part does not change), with a warning that says where. At every call.
   - **un'isola è un pezzo** (D88): un inner senza ruolo a profondità pari
     (materiale dentro un foro) diventa l'outer di un cluster nuovo, in fondo a
     `result.clusters`, con i suoi discendenti come inner (profondità ricontata)

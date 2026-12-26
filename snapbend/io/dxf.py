@@ -23,6 +23,21 @@ if TYPE_CHECKING:
     from ..model.section import FlangeQuote, Section
 
 
+def _load_entities(entities: list, source_path: str):
+    """
+    `topo.load_geometry(entities)`, and the entities of type "parabola" it does
+    not know: they go in as `topo.primitives.ParabolaSeg` (MAP.md D112).
+    """
+    import topo
+
+    doc = topo.load_geometry([e for e in entities if e["type"] != "parabola"], source_path=source_path)
+    edges = [edge for e in entities if e["type"] == "parabola"
+             for edge in topo.load_segments(
+                 [topo.primitives.ParabolaSeg(e["vertex"], e["focus"], e["start_param"], e["end_param"])],
+                 role=e.get("role") or "unknown").edges]
+    return replace(doc, edges=[*doc.edges, *edges]) if edges else doc
+
+
 def to_topo_result(flat: "FlatGeometry"):
     """
     Traduce `flat` in un Result passando da topo.load_geometry() +
@@ -45,7 +60,7 @@ def to_topo_result(flat: "FlatGeometry"):
         ) from exc
 
     added = {id(e) for cutout in flat.cutouts for e in cutout}
-    doc = topo.load_geometry(
+    doc = _load_entities(
         [{**e, "role": None} if e.get("role") == "outer" else e
          for e in flat.entities if id(e) not in added],
         source_path=flat.label,

@@ -27,7 +27,8 @@ import di topo.
     flat.to_dxf("bent_profile.dxf")   # rettangolo + linee di piega (role="bending")
 
 `FlatGeometry.entities` è nello stesso schema accettato da
-`topo.load_geometry()` — è il contratto neutro fra i due progetti.
+`topo.load_geometry()` — è il contratto neutro fra i due progetti — più
+"parabola", che `snapbend.io.dxf` traduce (MAP.md D112).
 """
 
 from importlib.metadata import version, PackageNotFoundError

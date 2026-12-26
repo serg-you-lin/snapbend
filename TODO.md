@@ -25,15 +25,6 @@ when done, together with the item in its section.
   **Frozen** (Federico, 23 Dec 2026): no access to the CAM for about two
   weeks, resume around 6 Jan 2027.
 
-## Found on 26 Dec 2026
-
-- [ ] **A hole that crosses the edge** (half in, half out) is read as a second
-  part, a disc, with only topo's `crossing` warning. Measured: a 100x100 square
-  and a circle of radius 10 centred 5 mm inside the edge → two clusters, 10000 and
-  314.2. The one tangent to the edge is `Invalid` (MAP.md D110).
-- [ ] **`14_invalid_inner.py` does not run**: it calls `topo_dxf.to_dxf(result,
-  doc, ...)`, which now takes `result` alone.
-
 ## Isole e linguette (MAP.md D88, 30 novembre)
 
 - [ ] **Testi dentro un'isola.** `_split_islands` sposta il `cluster_ref` delle curve

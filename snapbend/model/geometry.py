@@ -5,7 +5,9 @@ FlatGeometry — il contratto neutro tra il motore matematico di Unfold e
 qualsiasi consumatore a valle. Puri dati Python (dataclass + dict), zero
 import di topo: ogni entità in `.entities` è nello stesso schema accettato
 da `topo.load_geometry()` — {"type": "line"|"arc"|"circle"|"polygon", ...,
-"role": ...} — così Unfold non deve conoscere alcun tipo interno di topo, e
+"role": ...}, plus "parabola" (vertex, focus, start_param, end_param: the
+fields of topo's `ParabolaSeg`), which `snapbend.io.dxf` translates (MAP.md
+D112) — così Unfold non deve conoscere alcun tipo interno di topo, e
 topo non deve conoscere nulla di Unfold.
 
 topo entra in gioco SOLO in `snapbend/io/dxf.py` (`to_topo_result()`/

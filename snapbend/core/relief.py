@@ -252,10 +252,9 @@ class OblongRelief(Relief):
         return along(p, direction, (-half_b + math.sqrt(half_b ** 2 - dw * dw * free)) / (dw * dw))
 
     def _border(self, corner, start, end):
-        # a piece of parabola is exactly a quadratic spline with three points
-        c, u = self._opening(corner), corner.outward
-        (_, w0), (_, w1) = self._from_tip(corner, start), self._from_tip(corner, end)
-        tip = along(corner.crossing, u, -self._depth(corner))
-        middle = along(along(tip, u, w0 * w1 / c), (-u[1], u[0]), (w0 + w1) / 2.0)
-        return [{"type": "spline", "degree": 2, "control_points": [start, middle, end],
-                 "knots": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}]
+        # across² = c · along: the focus is c / 4 from the tip, the parameter is `across`
+        tip = along(corner.crossing, corner.outward, -self._depth(corner))
+        return [{"type": "parabola", "vertex": tip,
+                 "focus": along(tip, corner.outward, self._opening(corner) / 4.0),
+                 "start_param": self._from_tip(corner, start)[1],
+                 "end_param": self._from_tip(corner, end)[1]}]

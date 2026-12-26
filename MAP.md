@@ -2491,3 +2491,24 @@ Federico: "tutto deve essere sheet, è quella la base".
   end smaller than it was, or it would cross or swallow another cut, it is held
   and the others are widened around it.
 - A gap exactly equal to `min_gap` is no longer reported.
+
+### D111 — a hole across the edge is `Invalid`, not a part (Federico, 26 Dec 2026)
+- Completes D110. A circle half in and half out is inside nothing, so topo reads
+  it as a cluster: one disc too many among the parts, and only `crossing` said it.
+  Now it is an `Invalid` of the part it crosses, reason `inner-crosses-outer`, with
+  the bottom of a countersink if there is one. A role `hole` given by the caller
+  does not save it: topo makes it a cluster all the same.
+- **Only circles**: another shape across a part may be a real part drawn over it,
+  and a part must not vanish. A disc that touches the part from outside is a part.
+- `void=False`: how much it was meant to take away is unknown, so the area stays
+  that of the outer.
+- None of the 132 test drawings has parts that overlap: no reading changes.
+
+### D112 — the oblong relief is a true parabola (Federico, 26 Dec 2026; reopens D105 on this point)
+- The torn corner of a box. It was a quadratic spline, the same curve, because
+  `topo.load_geometry` has no parabola; it still has none in 1.2, but
+  `load_segments` takes a `ParabolaSeg`. `core/relief.py` gives an entity
+  `parabola` with the fields of that primitive (`core/` never imports topo) and
+  `io/dxf.py` translates it.
+- In the DXF it stays a `SPLINE` of degree 2 with 3 points: the format has no
+  parabola.

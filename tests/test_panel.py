@@ -6,8 +6,13 @@ walls on its sides, the corner reliefs, the design errors it reports.
 """
 
 import math
+import tempfile
 import unittest
 import warnings
+from pathlib import Path
+
+import topo
+import topo_dxf
 
 from snapbend import (Bend, BentPanel, BentProfile, Calibration, FlatSheet, OblongRelief, PanelSide,
                       RoundRelief, Sheet, SquareRelief, Cone, Cylinder)
@@ -138,6 +143,26 @@ class TestBox(unittest.TestCase):
         r = 5.0
         void = math.pi * r * r / 4 + 2 * (off * math.sqrt(r * r - off * off) / 2 + r * r * math.asin(off / r) / 2) + off * off
         self.assertAlmostEqual((sharp - cut) / 4, math.pi * r * r - void, places=6)
+
+    def test_oblong_is_a_parabola_in_the_outer(self):
+        flat = BentPanel.box(length=300, width=200, height=50, thickness=3,
+                             relief=OblongRelief(width=6, depth=10)).develop()
+        self.assertEqual([e["type"] for e in flat.entities if e["type"] in ("spline", "parabola")], ["parabola"] * 4)
+        outer = cluster(flat).outer
+        arches = [s for s in outer.segments if isinstance(s, topo.primitives.ParabolaSeg)]
+        self.assertEqual(len(arches), 4)
+        for arch in arches:
+            # 6 wide where it is 10 deep: across² = 4·f·along
+            self.assertAlmostEqual(math.dist(arch.vertex, arch.focus), 3 ** 2 / 10 / 4, places=9)
+        self.assertEqual(sum(isinstance(s, topo.primitives.BSplineSeg) for s in outer.segments), 0)
+
+    def test_oblong_written_and_read_back_keeps_its_area(self):
+        flat = BentPanel.box(length=300, width=200, height=50, thickness=3, relief=OblongRelief()).develop()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "box.dxf")
+            flat.to_dxf(path, annotate=False)
+            back = topo.heal(topo_dxf.load_dxf(path)).faces()
+        self.assertAlmostEqual(back.clusters[0].area, cluster(flat).area, places=6)
 
     def test_oblong_takes_less_than_round_and_square(self):
         area = {type(r).__name__: cluster(BentPanel.box(length=300, width=200, height=50, thickness=3,
