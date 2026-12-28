@@ -78,7 +78,7 @@ OblongRelief(*, width=None, depth=None)    # a parabola on the bisector: the tor
 
 The corner relief of a `BentPanel`, on the crossing of two bend lines. A size left
 at `None` is computed from the bend. `Relief` is abstract: a new shape defines
-`_contains`, `_exit` and `_border`. **Raises** `ValueError` on a size ≤ 0.
+`contains`, `_exit` and `_border`. **Raises** `ValueError` on a size ≤ 0.
 
 The oblong one is a true parabola (D112): an entity `{"type": "parabola", "vertex",
 "focus", "start_param", "end_param"}` in `FlatGeometry.entities`, a `ParabolaSeg` in
@@ -1058,6 +1058,48 @@ of a side, another cut, another edge or a bend line in the way.
 result = detect_flat(topo_dxf.load_dxf("part.dxf"), "all")
 chamfer_corners(result, 10, corners=[(0, 0), (0, 200)])
 add_hole(result, (25, 40), 9)
+```
+
+### `find_reliefs`, `CornerRelief`
+
+```python
+snapbend.flat.find_reliefs(result) -> list[CornerRelief]
+```
+
+Every corner of a read part where two bends meet, with the relief drawn there
+(D113). The bends must have been read (`features="all"`). Changes nothing.
+
+| field | |
+|---|---|
+| `crossing` | where the two bend lines meet |
+| `shape` | the `RoundRelief`, `SquareRelief` or `OblongRelief` that draws the same cut, sizes included; `None` if there is none or it is another shape |
+| `is_sharp` | no relief there |
+| `depth`, `zone` | how deep it goes into the base; how far from its line each bend is freed (`None` if sharp) |
+| `problem` | why it cannot be replaced, `""` if it can |
+| `cluster`, `bend_a`, `bend_b` | the part and its two `BendingLine`, counter-clockwise |
+
+### `replace_reliefs`
+
+```python
+snapbend.flat.replace_reliefs(result, relief, *, thickness=None) -> Result
+# relief: Relief | Callable[[CornerRelief], Relief | None]   (ReliefRule; None: leave that corner)
+```
+
+The old relief taken out and the new one cut in, at every corner or where the
+rule says; a sharp corner gets one too. Wall edges and bend lines are carried to
+the new cut (the dashes of those bends are dropped). A size left at `None` comes
+from the old relief, the width of an `OblongRelief` from `thickness`.
+
+**Mutates** `result` and returns it. **Warns** in `result.warnings`:
+`relief-smaller` (it frees the bends less than the old one), `relief-unchecked`
+(the corner was sharp), `relief-kept` (a corner with a `problem`, left as it was).
+**Raises** `ValueError`, with `result` untouched: a rule that gives a shape to a
+corner with a `problem`, a size missing or too small, a whole wall edge taken, another
+cut or part in the way.
+
+```python
+replace_reliefs(result, OblongRelief(), thickness=3)
+replace_reliefs(result, lambda c: None if c.problem else OblongRelief(width=3, depth=8))
 ```
 
 ### `add_tabs`

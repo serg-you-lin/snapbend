@@ -41,6 +41,8 @@ class ReliefCorner:
     bend_a, bend_b: unit vectors, along the bend lines and away from the corner
     zone:           how far the bent metal reaches on each side of a bend line
     thickness:      of the sheet
+    On a flat that was read (MAP.md D113) the last two may be None, not known: a
+    relief that needs one to compute its size raises ValueError.
     """
     crossing: Point
     foot_a: Point
@@ -49,8 +51,15 @@ class ReliefCorner:
     out_b: Point
     bend_a: Point
     bend_b: Point
-    zone: float
-    thickness: float
+    zone: Optional[float]
+    thickness: Optional[float]
+
+    def known(self, name: str, size: str) -> float:
+        """`zone` or `thickness`, which `size` is computed from."""
+        value = getattr(self, name)
+        if value is None:
+            raise ValueError(f"the {name} is not known here: give the {size} of the relief.")
+        return value
 
     @property
     def outward(self) -> Point:
@@ -87,7 +96,7 @@ class Relief(ABC):
     """
 
     @abstractmethod
-    def _contains(self, corner: ReliefCorner, p: Point) -> bool: ...
+    def contains(self, corner: ReliefCorner, p: Point) -> bool: ...
 
     @abstractmethod
     def _exit(self, corner: ReliefCorner, p: Point, direction: Point) -> Point: ...
@@ -97,7 +106,7 @@ class Relief(ABC):
 
     def cut(self, corner: ReliefCorner) -> ReliefCut:
         """Raises ValueError if the size given does not free both walls."""
-        if not (self._contains(corner, corner.foot_a) and self._contains(corner, corner.foot_b)):
+        if not (self.contains(corner, corner.foot_a) and self.contains(corner, corner.foot_b)):
             raise ValueError(
                 f"{self} is too small: it does not reach the end of both walls on their bend lines.")
         start = self._exit(corner, corner.foot_a, corner.out_a)
@@ -126,10 +135,10 @@ class RoundRelief(Relief):
     def _radius(self, corner: ReliefCorner) -> float:
         if self.diameter is not None:
             return self.diameter / 2.0
-        return max(corner.zone, math.dist(corner.crossing, corner.foot_a),
+        return max(corner.known("zone", "diameter"), math.dist(corner.crossing, corner.foot_a),
                    math.dist(corner.crossing, corner.foot_b))
 
-    def _contains(self, corner, p):
+    def contains(self, corner, p):
         return math.dist(p, corner.crossing) <= self._radius(corner) + _EPS
 
     def _exit(self, corner, p, direction):
@@ -169,9 +178,9 @@ class SquareRelief(Relief):
         if self.side is not None:
             return self.side / 2.0
         feet = (self._offsets(corner, minus(p, corner.crossing)) for p in (corner.foot_a, corner.foot_b))
-        return max(corner.zone, *(abs(d) for foot in feet for d in foot))
+        return max(corner.known("zone", "side"), *(abs(d) for foot in feet for d in foot))
 
-    def _contains(self, corner, p):
+    def contains(self, corner, p):
         half = self._half(corner)
         return all(abs(d) <= half + _EPS for d in self._offsets(corner, minus(p, corner.crossing)))
 
@@ -216,7 +225,9 @@ class OblongRelief(Relief):
         _check_sizes(width=self.width, depth=self.depth)
 
     def _depth(self, corner: ReliefCorner) -> float:
-        return self.depth if self.depth is not None else corner.zone / math.sin(corner.half_angle)
+        if self.depth is not None:
+            return self.depth
+        return corner.known("zone", "depth") / math.sin(corner.half_angle)
 
     def _local(self, corner: ReliefCorner, v: Point) -> Point:
         """(along the axis, across it)."""
@@ -232,14 +243,14 @@ class OblongRelief(Relief):
         depth = self._depth(corner)
         if self.width is not None:
             return (self.width / 2.0) ** 2 / depth
-        opening = (corner.thickness / 2.0) ** 2 / depth
+        opening = (corner.known("thickness", "width") / 2.0) ** 2 / depth
         for foot in (corner.foot_a, corner.foot_b):
             s, w = self._from_tip(corner, foot)
             if s > _EPS:
                 opening = max(opening, w * w / s)
         return opening
 
-    def _contains(self, corner, p):
+    def contains(self, corner, p):
         s, w = self._from_tip(corner, p)
         return s > _EPS and w * w <= self._opening(corner) * s + _EPS
 

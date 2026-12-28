@@ -33,6 +33,7 @@ Quelli che generano il DXF richiedono topo
 | `17_corners.py` | `FlatGeometry.chamfer_corners`, `.round_corners` | the corners of an L chamfered, rounded, or one flange each way (D102), with the net width of the two free edges. Writes to `_debug/`, outside the repo |
 | `18_edit_read_part.py` | `snapbend.flat.add_hole`, `.add_inner`, `.chamfer_corners`, `.round_corners` | the same operations on a flat pattern read from a DXF (D103): before and after in two files, then a hole over another, refused. Writes to `_debug/`, outside the repo |
 | `19_panel.py` | `FlatSheet`, `BentPanel`, `PanelSide`, the reliefs | the same box with a round, square and oblong relief, walls that cover, mitred and short lips, an octagon, a sheet with no bends, and a wrong design that gives warnings (D104, D105). Writes to `_debug/`, outside the repo |
+| `20_replace_reliefs.py` | `snapbend.flat.find_reliefs`, `.replace_reliefs` | the round reliefs of a box read from a DXF turned into torn ones, all, then only those a rule picks (D113). Writes to `_debug/`, outside the repo |
 
 ## Generatori — non sono script di esplorazione
 

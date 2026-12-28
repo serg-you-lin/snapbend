@@ -131,6 +131,7 @@ io/          dxf.py — importa topo, per scrivere
 human_layer  API pubblica di comodo (quote esterne, export a livelli)
 flat/        lettura di processo di un pezzo piano sopra topo (D51):
              fori, svasature, filettati, pieghe, incisioni — richiede topo;
+             corner reliefs on request (reliefs.py, D113);
              la importa solo io/dxf.py, per to_topo_result()
              flat/edit/: operations that change a read part (D103); the
              reading never imports them (tests/test_index.py)

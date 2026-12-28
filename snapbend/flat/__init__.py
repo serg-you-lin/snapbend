@@ -17,9 +17,10 @@ from .roles import (
 from .thresholds import HOLE_DIAMETER_THRESHOLD
 from .detect import detect_flat, describe_features, ALL_FEATURES
 from .part_fields import part_fields
+from .reliefs import CornerRelief, find_reliefs
 from .edit import (
-    DashPattern, DashRule, add_hole, add_inner, add_tabs, chamfer_corners, change_length,
-    clip_bending_lines, round_corners, trim_bending_lines, widen_gaps,
+    DashPattern, DashRule, ReliefRule, add_hole, add_inner, add_tabs, chamfer_corners, change_length,
+    clip_bending_lines, replace_reliefs, round_corners, trim_bending_lines, widen_gaps,
 )
 from .model import (
     Hole, BendingLine, Engraving, ClassifiedEntity,
@@ -34,6 +35,7 @@ __all__ = [
     "detect_flat", "describe_features", "ALL_FEATURES", "part_fields",
     "DashPattern", "DashRule", "clip_bending_lines", "trim_bending_lines", "widen_gaps", "add_tabs", "change_length",
     "add_hole", "add_inner", "chamfer_corners", "round_corners",
+    "CornerRelief", "ReliefRule", "find_reliefs", "replace_reliefs",
     "Hole", "BendingLine", "Engraving", "ClassifiedEntity",
     "HOLE_TYPE_PLAIN", "HOLE_TYPE_COUNTERSINK", "HOLE_TYPE_THREADED",
 ]

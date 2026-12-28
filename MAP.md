@@ -2512,3 +2512,25 @@ Federico: "tutto deve essere sheet, è quella la base".
   `io/dxf.py` translates it.
 - In the DXF it stays a `SPLINE` of degree 2 with 3 points: the format has no
   parabola.
+
+### D113 — the corner reliefs of a flat that was read: found and replaced (Federico, 28 Dec 2026; reopens D105 on this point)
+- D105 left finding a corner on a drawing to a client project. Federico wants to
+  find the relief on an imported flat and put another in its place, the torn one
+  (`OblongRelief`) first of all.
+- **Who decides**: which shape, size and corners is a shop rule and lives in the
+  consumer (pippo), like the dies (D62). snapbend finds, measures and cuts:
+  `replace_reliefs()` takes a shape or a rule, corner by corner.
+- **A corner** is two bend ends that follow each other along the outline, with
+  the lines meeting beyond both. No size threshold; lips are left out by this.
+- **Where the relief ends**: at the first straight edge that goes twice as far
+  from the crossing as the relief does. That is the wall edge.
+- **The bent zone is read from the old relief** (how far it frees the bends, on
+  their lines or on the bisector): on the three generated shapes it gives back
+  the zone they were computed from, 3.12 mm on the 3 mm box. So thickness and
+  die are not needed. The width of the torn one is not in the old relief: given,
+  or from `thickness`. Nothing known, nothing guessed: `ValueError`.
+- **Left as it is**: a corner where a wall goes on beside its neighbour, its edge
+  parallel to its own bend. Both real flats at hand are like this, with a slot at
+  45°. Federico, shown one with a torn relief at 45°: it could do, but there it is
+  usually left alone. One shape for all skips it with a warning, `relief-kept`; a
+  rule that gives it a shape gets a `ValueError`.

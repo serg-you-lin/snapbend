@@ -8,7 +8,7 @@ python tests/gen_index.py
 
 What this is: the lookup table of *what already exists* in the package, down to internal helpers. `docs/API.md` documents the public surface (`snapbend.<name>`) with full cards; this file lists every module-level function and class so nothing gets rewritten because it was not found. Signatures and docstring lines come straight from the source, so they cannot drift.
 
-`44` modules · `214` module-level functions · `44` classes · `8097` lines of code.
+`46` modules · `232` module-level functions · `46` classes · `8523` lines of code.
 
 Sections: [Lookup](#lookup) · [Duplicate names](#duplicate-names) · [Dependency rule](#dependency-rule) · [By module](#by-module) · [Internal dependencies](#internal-dependencies)
 
@@ -37,10 +37,12 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_bend_lines` | func | `snapbend/io/dxf.py:379` | Una riga per piega nell'header — gli stessi numeri che dice |
 | `bend_stretch` | func | `snapbend/core/stretch.py:34` | The stretch of each bend, one `BendStretch` per angle, in order (MAP.md D98). |
 | `_bend_strokes` | func | `snapbend/flat/detect.py:516` | Una curva di ruolo piega con più segmenti, una `OpenCurve` per segmento: |
+| `_BendEnd` | class | `snapbend/flat/reliefs.py:58` | Where a bend line, going `out`, meets the outline: on edge `index` of the ring. |
 | `_bending_line` | func | `snapbend/flat/detect.py:682` |  |
 | `_bending_line_from_data` | func | `snapbend/flat/detect.py:1122` |  |
 | `BendingLine` | class | `snapbend/flat/model/bending_line.py:22` |  |
 | `BendResult` | class | `snapbend/core/bend.py:170` | Esito del calcolo di UNA piega dentro `BentProfile.develop()` (o di |
+| `_bends` | func | `snapbend/flat/edit/reliefs.py:159` | The bend lines of the cluster, each brought to the border of the new cuts. |
 | `_bends` | func | `snapbend/rules/read_section.py:485` | Ogni coppia di archi concentrici a distanza `thickness` è una piega |
 | `BendStretch` | class | `snapbend/core/stretch.py:24` | One bend of a stretch: its angle, the length it adds (mm), the K |
 | `BentPanel` | class | `snapbend/core/panel.py:110` | outline: the base, convex, its sides at centerline like the flanges of |
@@ -56,12 +58,13 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `chamfer_corners` | func | `snapbend/flat/edit/corners.py:23` | Chamfers the given corners, `size` mm along each of the two sides. A corner |
 | `change_length` | func | `snapbend/flat/edit/change_length.py:275` | The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across |
 | `_check_clear` | func | `snapbend/flat/edit/corners.py:92` | Nothing else is drawn in the corner cut off: no other cut, no other part, |
+| `_check_clear` | func | `snapbend/flat/edit/reliefs.py:145` | What the new outline adds or takes away has no other cut and no other part in it. |
 | `check_end_trims` | func | `snapbend/model/geometry.py:91` | Accorciamenti alle due estremità dell'altezza (MAP.md D85): solo |
 | `_check_orientation` | func | `snapbend/model/geometry.py:42` |  |
 | `check_positive` | func | `snapbend/flat/edit/common.py:15` |  |
 | `_check_room` | func | `snapbend/core/panel.py:441` | The two corners leave some wall between them, and the reliefs stop |
 | `check_size` | func | `snapbend/model/corners.py:133` |  |
-| `_check_sizes` | func | `snapbend/core/relief.py:111` |  |
+| `_check_sizes` | func | `snapbend/core/relief.py:120` |  |
 | `_chord_angle_deg` | func | `snapbend/flat/detect.py:79` | Angolo della corda start→end in gradi, modulo 180 (una retta non ha verso). |
 | `_circle` | func | `snapbend/flat/detect.py:778` | (diametro, centro) se il contorno è un cerchio per `topo.geometry.contour_shape`, |
 | `_circular_inners` | func | `snapbend/flat/detect.py:788` | (contour, diameter, center) per ogni inner geometricamente circolare. |
@@ -74,7 +77,9 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_Corner` | class | `snapbend/core/panel.py:420` |  |
 | `CornerArc` | class | `snapbend/model/corners.py:29` | Angles in degrees, as in the "arc" of `FlatGeometry.entities`. |
 | `CornerCut` | class | `snapbend/model/corners.py:39` | The cut of one corner of a ring that runs head to tail. |
+| `CornerRelief` | class | `snapbend/flat/reliefs.py:28` | A corner of the base between two bends, counter-clockwise: `bend_a` stops |
 | `_count_bends` | func | `snapbend/flat/detect.py:445` | Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega |
+| `_crossing` | func | `snapbend/flat/reliefs.py:137` | Where the two lines meet, if it is ahead of both and the base is on the |
 | `_cut` | func | `snapbend/flat/edit/corners.py:42` |  |
 | `cut_corner` | func | `snapbend/model/corners.py:64` | The cut at `corner` of a closed ring: a chamfer with legs `size`, or an arc of |
 | `cut_flat_geometry` | func | `snapbend/model/corners.py:171` | The body of `FlatGeometry.chamfer_corners()` / `.round_corners()`. On any |
@@ -83,6 +88,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `deduction_din6935` | func | `snapbend/rules/deduction.py:91` | Accorciamento di piega con K stimato DIN 6935 (scorciatoia di |
 | `DeductionInfo` | class | `snapbend/rules/deduction.py:207` | Accorciamento di piega + da dove viene il numero. |
 | `default_radius` | func | `snapbend/rules/deduction.py:112` | Raggio interno quando non c'è né un raggio esplicito né una cava nota: |
+| `_depth` | func | `snapbend/flat/reliefs.py:216` | From the crossing to the cut along the bisector, into the base. |
 | `describe_features` | func | `snapbend/flat/detect.py:473` | Conteggio ricco per i tipi **noti di topo** — fori per tipo, pieghe |
 | `_detect_bending` | func | `snapbend/flat/detect.py:695` | Una piega attraversa il pezzo (`topo.geometry.splits_contour`, prolungata di |
 | `_detect_engrave` | func | `snapbend/flat/detect.py:899` | Inferenza geometrica delle incisioni — NON ANCORA IMPLEMENTATA. |
@@ -105,6 +111,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_edge_start` | func | `snapbend/model/section.py:400` |  |
 | `_edge_to_entity` | func | `snapbend/model/section.py:420` |  |
 | `_endpoint_counts` | func | `snapbend/rules/read_section.py:612` |  |
+| `_ends` | func | `snapbend/flat/reliefs.py:116` | The two ends of the bend carried onto the outline; an end that never |
 | `Engraving` | class | `snapbend/flat/model/engraving.py:29` |  |
 | `_engraving_from_closed` | func | `snapbend/flat/detect.py:937` |  |
 | `_engraving_from_open` | func | `snapbend/flat/detect.py:922` |  |
@@ -122,6 +129,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_face_pair_distances` | func | `snapbend/rules/read_section.py:308` | (distance, overlap) for lines that genuinely face each other |
 | `_faceted_sector_outline` | func | `snapbend/core/cone.py:107` | Perimetro del settore sfaccettato fra i vertici dati: N corde esterne, un |
 | `_find` | func | `snapbend/model/corners.py:138` |  |
+| `find_reliefs` | func | `snapbend/flat/reliefs.py:88` | Every corner where two bends of a part meet, with the relief drawn there. |
 | `find_sections` | func | `snapbend/drawing/sections.py:44` | Tutti i contorni chiusi di `result` che `read_section()` dice lamiera |
 | `_fixable` | func | `snapbend/flat/edit/clearance.py:107` | A gap is widened only if a free-form curve can move: a crossing has no |
 | `FlangeFace` | class | `snapbend/model/section.py:78` | Per una flangia: la faccia ESTERNA (convessa) se è coerente da un |
@@ -132,6 +140,8 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `FlatSide` | class | `snapbend/core/panel.py:81` | A side of a `BentPanel` on the flat pattern. |
 | `_fmt` | func | `snapbend/model/section.py:63` |  |
 | `_folds` | func | `snapbend/flat/edit/change_length.py:103` | Two edges along the line that run back on each other. |
+| `_foot` | func | `snapbend/flat/reliefs.py:206` | Where the line of a wall edge crosses the bend line of its wall; None if |
+| `_freed` | func | `snapbend/flat/edit/reliefs.py:82` |  |
 | `_handle_engrave_closed` | func | `snapbend/flat/detect.py:981` |  |
 | `_handle_engrave_closed_loose` | func | `snapbend/flat/detect.py:968` | Come _handle_engrave_open ma per una traccia engrave già chiusa |
 | `_handle_engrave_open` | func | `snapbend/flat/detect.py:952` | Una traccia engrave aperta va al cluster che la contiene |
@@ -175,13 +185,15 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_nesting` | func | `snapbend/flat/edit/clearance.py:203` | What lies inside what, between shape `b` and every other. |
 | `_net_widths` | func | `snapbend/model/corners.py:226` | How much straight edge is left at the free edge of the first and of the |
 | `_normalize_features` | func | `snapbend/flat/detect.py:57` | Normalizza l'argomento `features` di detect_flat() in un set di stringhe. |
-| `OblongRelief` | class | `snapbend/core/relief.py:202` | A parabola on the bisector: tip in the base, open towards the corner. It |
+| `OblongRelief` | class | `snapbend/core/relief.py:211` | A parabola on the bisector: tip in the base, open towards the corner. It |
 | `officina_file` | func | `snapbend/rules/officina.py:36` | Un file dentro la cartella officina, se c'è una cartella officina e il file esiste. |
 | `officina_folder` | func | `snapbend/rules/officina.py:27` | La cartella officina scelta con `set_officina`; None se nessuna. |
 | `_offset` | func | `snapbend/core/panel.py:540` | Each side moved to its left by its own distance. |
+| `_on_bisector` | func | `snapbend/flat/edit/reliefs.py:96` |  |
 | `_on_line` | func | `snapbend/flat/edit/change_length.py:75` |  |
 | `_order_chain` | func | `snapbend/rules/read_section.py:626` |  |
 | `order_meta` | func | `snapbend/model/geometry.py:103` | I dati d'ordine di un generatore per `.meta` (MAP.md D96): il grado del |
+| `_outline` | func | `snapbend/flat/edit/reliefs.py:119` | A copy of the outer with every cut of `work` in place. |
 | `_overlaps` | func | `snapbend/core/panel.py:487` | Walls and lips of different sides that share some space once folded. |
 | `PanelSide` | class | `snapbend/core/panel.py:63` | What is folded on one side of a `BentPanel`. |
 | `_part_around` | func | `snapbend/flat/edit/cutouts.py:79` | The part `ring` can be cut in: the smallest that holds it, an island |
@@ -194,6 +206,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_point_fields` | func | `snapbend/flat/edit/change_length.py:187` | The point fields of an overlay item, moved: all by `share` when the |
 | `_points_by_window` | func | `snapbend/flat/edit/tabs.py:112` | ({id(window): [(boundary, point)]}, unused): each caller's point goes to |
 | `polar_point` | func | `snapbend/model/geometry.py:32` | Punto a coordinate polari (angolo in gradi). |
+| `_primitive` | func | `snapbend/flat/edit/reliefs.py:105` | The topo primitive of an entity of `ReliefCut`. |
 | `_probe_point` | func | `snapbend/flat/detect.py:1056` |  |
 | `_projection_overlap` | func | `snapbend/rules/read_section.py:329` |  |
 | `_promote_geometric_holes` | func | `snapbend/flat/detect.py:800` |  |
@@ -202,33 +215,38 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_ray_point` | func | `snapbend/flat/edit/tabs.py:27` | Where the ray from the contour's centroid at `angle` (radians) leaves its |
 | `_reach` | func | `snapbend/flat/edit/change_length.py:262` |  |
 | `_read` | func | `snapbend/drawing/sections.py:75` | `read_section()` sugli spigoli del contorno; `None` se ha spigoli che |
+| `_read` | func | `snapbend/flat/reliefs.py:151` |  |
 | `read_section` | func | `snapbend/rules/read_section.py:190` |  |
 | `_recover_centerline` | func | `snapbend/rules/read_section.py:397` | Returns (segments, angles, pure_arc_radius, pure_arc_angle_deg) - the |
 | `_recover_from_one_face` | func | `snapbend/rules/read_section.py:504` | Mezzeria da UNA faccia (MAP.md D74), quando il contorno ha più della |
 | `_RecoverError` | class | `snapbend/rules/read_section.py:393` |  |
 | `_refuse` | func | `snapbend/flat/edit/change_length.py:116` |  |
 | `_release_touching_rings` | func | `snapbend/flat/detect.py:94` | An unlabeled `inner` made of straight sides alone that touches the outer is |
-| `Relief` | class | `snapbend/core/relief.py:82` | The shape of a corner relief. A new shape says three things about itself: |
+| `Relief` | class | `snapbend/core/relief.py:91` | The shape of a corner relief. A new shape says three things about itself: |
 | `ReliefCorner` | class | `snapbend/core/relief.py:33` | A corner of the base between two walls, on the flat; `a` is the wall that |
-| `ReliefCut` | class | `snapbend/core/relief.py:69` | start, end:         where the cut leaves the edge of wall `a` and meets that of `b` |
+| `ReliefCut` | class | `snapbend/core/relief.py:78` | start, end:         where the cut leaves the edge of wall `a` and meets that of `b` |
 | `RenderContour` | class | `snapbend/flat/model/render.py:21` |  |
 | `replace_contours` | func | `snapbend/flat/edit/common.py:37` | Puts in `cluster` the contours of `new`, {id(old): new}, in the place of the |
+| `replace_reliefs` | func | `snapbend/flat/edit/reliefs.py:26` | The relief at each corner of `find_reliefs()` taken out and `relief` cut in |
 | `_resized` | func | `snapbend/model/corners.py:214` |  |
 | `resolve_facet_bend` | func | `snapbend/core/bend.py:413` | Risolve raggio e K per UNA piega a faccette di `Cone`/`Cylinder` dalla |
 | `resolve_outer_diameter` | func | `snapbend/model/geometry.py:49` | Diametro ESTERNO a partire da quello dato, esterno o interno (MAP.md D81). |
 | `resolve_seam_gap` | func | `snapbend/model/geometry.py:70` | Gioco della cucitura longitudinale CON SEGNO (MAP.md D84): positivo = |
 | `_result_arcs` | func | `snapbend/flat/detect.py:765` | Ogni arco del risultato: ogni curva è contorno di un cluster o sta in |
+| `ring` | func | `snapbend/flat/reliefs.py:67` | (segments, styles) of the outer, counter-clockwise; styles aligned, None |
 | `_ring_entities` | func | `snapbend/core/panel.py:453` | The outer, from points and curves in order; a polygon if it has no curve. |
 | `_round` | func | `snapbend/flat/edit/clearance.py:113` | One correction for every fixable gap; returns the bodies that moved. |
 | `round_corners` | func | `snapbend/flat/edit/corners.py:37` | Like `chamfer_corners()`, with an arc of `radius` tangent to the two sides. |
-| `RoundRelief` | class | `snapbend/core/relief.py:118` | A disc on the crossing of the bend lines. `diameter=None`: as wide as the |
+| `RoundRelief` | class | `snapbend/core/relief.py:127` | A disc on the crossing of the bend lines. `diameter=None`: as wide as the |
 | `_samples` | func | `snapbend/flat/edit/change_length.py:70` |  |
+| `samples` | func | `snapbend/flat/reliefs.py:80` | Points on `segment`, ends included; a line has only its ends. |
 | `Section` | class | `snapbend/model/section.py:110` |  |
 | `SectionBend` | class | `snapbend/rules/read_section.py:88` | Una piega letta da sola, senza camminare il profilo (MAP.md D74): una |
 | `SectionReading` | class | `snapbend/rules/read_section.py:103` |  |
 | `_sector_entities` | func | `snapbend/core/cone.py:82` | Settore anulare simmetrico rispetto a X, ampiezza angolare `angle` (gradi). |
 | `set_officina` | func | `snapbend/rules/officina.py:21` | Sceglie la cartella officina per questo programma; None la toglie. |
 | `_settle` | func | `snapbend/flat/edit/clearance.py:159` | Rounds of `_round` until no gap can be widened, or a curve is pushed |
+| `_shape` | func | `snapbend/flat/reliefs.py:224` | The shape whose border goes through every point of the cut. |
 | `_shared_area` | func | `snapbend/core/panel.py:502` | Area common to two convex, counter-clockwise polygons. |
 | `Sheet` | class | `snapbend/core/sheet.py:19` | thickness:   sheet thickness (mm) |
 | `SheetThicknessTable` | class | `snapbend/rules/read_section.py:64` |  |
@@ -243,7 +261,7 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_spline_box` | func | `snapbend/flat/edit/clearance.py:80` | The box of the control points: it holds the curve (convex hull), which |
 | `_split_into_sides` | func | `snapbend/rules/read_section.py:592` |  |
 | `_split_islands` | func | `snapbend/flat/detect.py:184` | Un inner a profondità pari dentro un foro è materiale staccato: tagliato |
-| `SquareRelief` | class | `snapbend/core/relief.py:151` | A square on the crossing, sides parallel to the bend lines (a rhombus where |
+| `SquareRelief` | class | `snapbend/core/relief.py:160` | A square on the crossing, sides parallel to the bend lines (a rhombus where |
 | `_stretch_chain` | func | `snapbend/flat/edit/change_length.py:158` | The segments of one curve made longer or shorter; styles kept aligned |
 | `_stretch_contours` | func | `snapbend/flat/edit/change_length.py:237` | {id(old): new} for the contours of a cluster (`replace_contours`). |
 | `_stretch_curve` | func | `snapbend/flat/edit/change_length.py:171` | A copy of `curve` (a topo curve or an overlay item) stretched. |
@@ -261,10 +279,12 @@ Every module-level name in the package, alphabetically. **Search here before wri
 | `_track_length` | func | `snapbend/flat/detect.py:84` | Lunghezza di una spezzata: somma delle corde. |
 | `trim_bending_lines` | func | `snapbend/flat/edit/trim.py:91` | Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure |
 | `_turn_deg` | func | `snapbend/model/section.py:67` | Signed rotation relative to going straight (>0 = to the left). |
+| `_unit` | func | `snapbend/flat/reliefs.py:188` |  |
 | `_unit` | func | `snapbend/model/section.py:72` |  |
 | `_value` | func | `snapbend/flat/part_fields.py:38` |  |
 | `voids` | func | `snapbend/flat/edit/common.py:20` | The closed cuts inside the part: the inners at odd depth and the voids of |
 | `_Wall` | class | `snapbend/core/panel.py:315` | `start`, `end`: how far from its two outer corners the wall stops; the |
+| `_wall_edge` | func | `snapbend/flat/reliefs.py:193` | The first straight edge, walking away from the base, that goes well |
 | `_warn_open_hole` | func | `snapbend/flat/detect.py:546` | An open curve with a hole role is no hole: it stays in `loose`, with a |
 | `_weights` | func | `snapbend/rules/read_section.py:380` | valore -> peso totale (o conteggio), i valori entro 1e-3 contano come uno. |
 | `_widen_cluster` | func | `snapbend/flat/edit/clearance.py:208` |  |
@@ -285,7 +305,11 @@ Same name defined at module level in different modules. Not automatically a bug 
 
 | name | defined in |
 |---|---|
+| `_bends` | `snapbend/flat/edit/reliefs.py:159` · `snapbend/rules/read_section.py:485` |
+| `_check_clear` | `snapbend/flat/edit/corners.py:92` · `snapbend/flat/edit/reliefs.py:145` |
 | `_joint` | `snapbend/flat/edit/corners.py:68` · `snapbend/model/corners.py:218` |
+| `_read` | `snapbend/drawing/sections.py:75` · `snapbend/flat/reliefs.py:151` |
+| `_unit` | `snapbend/flat/reliefs.py:188` · `snapbend/model/section.py:72` |
 
 ## Dependency rule
 
@@ -374,7 +398,7 @@ _snapbend/core/panel.py_
 - `_meet(p: Point, d: Point, q: Point, e: Point) -> Point` — L534 — Where the line through `p` along `d` meets the one through `q` along `e`.
 - `_offset(points: Sequence[Point], distances: Sequence[float]) -> List[Point]` — L540 — Each side moved to its left by its own distance.
 
-#### `snapbend/core/relief.py` — 260 lines
+#### `snapbend/core/relief.py` — 271 lines
 
 _snapbend/core/relief.py_
 
@@ -382,17 +406,17 @@ _snapbend/core/relief.py_
 - `dot(a: Point, b: Point) -> float` — L24
 - `minus(a: Point, b: Point) -> Point` — L28
 - **class** `ReliefCorner` — L33 — A corner of the base between two walls, on the flat; `a` is the wall that
-  - methods: `outward`, `half_angle`
-- **class** `ReliefCut` — L69 — start, end:         where the cut leaves the edge of wall `a` and meets that of `b`
-- **class** `Relief(ABC)` — L82 — The shape of a corner relief. A new shape says three things about itself:
-  - methods: `_contains`, `_exit`, `_border`, `cut`
-- `_check_sizes(**sizes: Optional[float]) -> None` — L111
-- **class** `RoundRelief(Relief)` — L118 — A disc on the crossing of the bend lines. `diameter=None`: as wide as the
-  - methods: `_radius`, `_contains`, `_exit`, `_border`
-- **class** `SquareRelief(Relief)` — L151 — A square on the crossing, sides parallel to the bend lines (a rhombus where
-  - methods: `_offsets`, `_half`, `_contains`, `_exit`, `_border`
-- **class** `OblongRelief(Relief)` — L202 — A parabola on the bisector: tip in the base, open towards the corner. It
-  - methods: `_depth`, `_local`, `_from_tip`, `_opening`, `_contains`, `_exit`, `_border`
+  - methods: `known`, `outward`, `half_angle`
+- **class** `ReliefCut` — L78 — start, end:         where the cut leaves the edge of wall `a` and meets that of `b`
+- **class** `Relief(ABC)` — L91 — The shape of a corner relief. A new shape says three things about itself:
+  - methods: `contains`, `_exit`, `_border`, `cut`
+- `_check_sizes(**sizes: Optional[float]) -> None` — L120
+- **class** `RoundRelief(Relief)` — L127 — A disc on the crossing of the bend lines. `diameter=None`: as wide as the
+  - methods: `_radius`, `contains`, `_exit`, `_border`
+- **class** `SquareRelief(Relief)` — L160 — A square on the crossing, sides parallel to the bend lines (a rhombus where
+  - methods: `_offsets`, `_half`, `contains`, `_exit`, `_border`
+- **class** `OblongRelief(Relief)` — L211 — A parabola on the bisector: tip in the base, open towards the corner. It
+  - methods: `_depth`, `_local`, `_from_tip`, `_opening`, `contains`, `_exit`, `_border`
 
 #### `snapbend/core/sheet.py` — 49 lines
 
@@ -428,7 +452,7 @@ _snapbend/drawing/sections.py_
 
 ### `snapbend/flat/`
 
-#### `snapbend/flat/__init__.py` — 39 lines
+#### `snapbend/flat/__init__.py` — 41 lines
 
 _snapbend/flat/__init__.py_
 
@@ -482,7 +506,7 @@ _snapbend/flat/detect.py_
 - `_extract_data_from_source(work_type: str, curve) -> dict` — L1107 — Dati di un'entità chiusa (`ClosedCurve`) letti sui suoi segmenti.
 - `_bending_line_from_data(data: dict, cluster_label: str) -> BendingLine` — L1122
 
-#### `snapbend/flat/edit/__init__.py` — 14 lines
+#### `snapbend/flat/edit/__init__.py` — 15 lines
 
 _snapbend/flat/edit/__init__.py_
 
@@ -562,6 +586,18 @@ _snapbend/flat/edit/cutouts.py_
 - `add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) -> topo.Result` — L23 — A round hole added to the part that has `center` on its material. It is a
 - `add_inner(result: topo.Result, contour: Sequence) -> topo.Result` — L47 — One closed inner contour added to the part it lies in. `contour` is a list
 - `_part_around(result: topo.Result, ring, what: str) -> topo.Cluster` — L79 — The part `ring` can be cut in: the smallest that holds it, an island
+
+#### `snapbend/flat/edit/reliefs.py` — 173 lines
+
+_snapbend/flat/edit/reliefs.py_
+
+- `replace_reliefs(result: topo.Result, relief: Union[Relief, ReliefRule], *, thickness: Optional[float]=None) -> topo.Result` — L26 — The relief at each corner of `find_reliefs()` taken out and `relief` cut in
+- `_freed(found: CornerRelief, cut: ReliefCut, where: str) -> list` — L82
+- `_on_bisector(found: CornerRelief, cut: ReliefCut) -> list` — L96
+- `_primitive(entity: dict)` — L105 — The topo primitive of an entity of `ReliefCut`.
+- `_outline(cluster: topo.Cluster, work: List[Tuple[CornerRelief, ReliefCut]])` — L119 — A copy of the outer with every cut of `work` in place.
+- `_check_clear(result: topo.Result, cluster: topo.Cluster, contour) -> None` — L145 — What the new outline adds or takes away has no other cut and no other part in it.
+- `_bends(cluster: topo.Cluster, work: List[Tuple[CornerRelief, ReliefCut]]) -> list` — L159 — The bend lines of the cluster, each brought to the border of the new cuts.
 
 #### `snapbend/flat/edit/tabs.py` — 299 lines
 
@@ -646,6 +682,25 @@ _snapbend/flat/part_fields.py_
 
 - `_value(value: PerPart, cluster: topo.Cluster)` — L38
 - `part_fields(*, grade: PerPart=NOT_AVAILABLE, thickness_mm: PerPart=NOT_AVAILABLE, quantity: PerPart=1, extra: Optional[Union[dict, Callable[[topo.Cluster], dict]]]=None) -> Callable[[topo.Cluster], dict]` — L42 — La funzione `extra` per `topo.to_json(result, extra=...)`, con i dati di
+
+#### `snapbend/flat/reliefs.py` — 239 lines
+
+_snapbend/flat/reliefs.py_
+
+- **class** `CornerRelief` — L28 — A corner of the base between two bends, counter-clockwise: `bend_a` stops
+  - methods: `is_sharp`
+- **class** `_BendEnd` — L58 — Where a bend line, going `out`, meets the outline: on edge `index` of the ring.
+- `ring(cluster: topo.Cluster) -> Tuple[list, list]` — L67 — (segments, styles) of the outer, counter-clockwise; styles aligned, None
+- `samples(segment, pieces: int=16) -> List[Point]` — L80 — Points on `segment`, ends included; a line has only its ends.
+- `find_reliefs(result: topo.Result) -> List[CornerRelief]` — L88 — Every corner where two bends of a part meet, with the relief drawn there.
+- `_ends(bend: BendingLine, segments: list) -> List[_BendEnd]` — L116 — The two ends of the bend carried onto the outline; an end that never
+- `_crossing(a: _BendEnd, b: _BendEnd) -> Optional[Point]` — L137 — Where the two lines meet, if it is ahead of both and the base is on the
+- `_read(cluster, segments: list, a: _BendEnd, b: _BendEnd, crossing: Point) -> CornerRelief` — L151
+- `_unit(p: Point, q: Point) -> Point` — L188
+- `_wall_edge(segments: list, index: int, step: int, crossing: Point, reach: float) -> Optional[int]` — L193 — The first straight edge, walking away from the base, that goes well
+- `_foot(near: Point, out: Point, crossing: Point, bend_out: Point) -> Optional[Point]` — L206 — Where the line of a wall edge crosses the bend line of its wall; None if
+- `_depth(cut: list, corner: ReliefCorner, reach: float) -> float` — L216 — From the crossing to the cut along the bisector, into the base.
+- `_shape(cut: list, corner: ReliefCorner, depth: float, on_a: Point) -> Optional[Relief]` — L224 — The shape whose border goes through every point of the cut.
 
 #### `snapbend/flat/roles.py` — 102 lines
 
@@ -846,13 +901,14 @@ Which `snapbend` modules each module imports — "what works with what". Modules
 | `snapbend/core/sheet.py` | `snapbend.model.geometry` · `snapbend.rules.deduction` |
 | `snapbend/drawing/__init__.py` | `snapbend.drawing.sections` |
 | `snapbend/drawing/sections.py` | `snapbend.rules.read_section` |
-| `snapbend/flat/__init__.py` | `snapbend.flat.detect` · `snapbend.flat.edit` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.flat.thresholds` |
+| `snapbend/flat/__init__.py` | `snapbend.flat.detect` · `snapbend.flat.edit` · `snapbend.flat.model` · `snapbend.flat.part_fields` · `snapbend.flat.reliefs` · `snapbend.flat.roles` · `snapbend.flat.thresholds` |
 | `snapbend/flat/detect.py` | `snapbend.flat.holes` · `snapbend.flat.model` · `snapbend.flat.roles` · `snapbend.flat.thresholds` · `snapbend.flat.topo_gaps` |
-| `snapbend/flat/edit/__init__.py` | `snapbend.flat.edit.change_length` · `snapbend.flat.edit.clearance` · `snapbend.flat.edit.corners` · `snapbend.flat.edit.cutouts` · `snapbend.flat.edit.tabs` · `snapbend.flat.edit.trim` |
+| `snapbend/flat/edit/__init__.py` | `snapbend.flat.edit.change_length` · `snapbend.flat.edit.clearance` · `snapbend.flat.edit.corners` · `snapbend.flat.edit.cutouts` · `snapbend.flat.edit.reliefs` · `snapbend.flat.edit.tabs` · `snapbend.flat.edit.trim` |
 | `snapbend/flat/edit/change_length.py` | `snapbend.flat.edit.common` |
 | `snapbend/flat/edit/clearance.py` | `snapbend.flat.edit.common` |
 | `snapbend/flat/edit/corners.py` | `snapbend.flat.edit.common` · `snapbend.model.corners` |
 | `snapbend/flat/edit/cutouts.py` | `snapbend.flat.edit.common` · `snapbend.flat.model` · `snapbend.flat.roles` · `snapbend.flat.topo_gaps` |
+| `snapbend/flat/edit/reliefs.py` | `snapbend.core.relief` · `snapbend.flat.edit.common` · `snapbend.flat.reliefs` |
 | `snapbend/flat/edit/tabs.py` | `snapbend.flat.edit.common` · `snapbend.flat.topo_gaps` |
 | `snapbend/flat/edit/trim.py` | `snapbend.flat.model` |
 | `snapbend/flat/holes.py` | `snapbend.flat.thresholds` |
@@ -862,6 +918,7 @@ Which `snapbend` modules each module imports — "what works with what". Modules
 | `snapbend/flat/model/hole.py` | `snapbend.flat.model.render` · `snapbend.flat.roles` |
 | `snapbend/flat/model/invalid.py` | `snapbend.flat.model.render` · `snapbend.flat.roles` |
 | `snapbend/flat/part_fields.py` | `snapbend.flat.detect` |
+| `snapbend/flat/reliefs.py` | `snapbend.core.relief` · `snapbend.flat.model` |
 | `snapbend/human_layer.py` | `snapbend.core.bend` · `snapbend.io.dxf` · `snapbend.model.geometry` · `snapbend.model.section` · `snapbend.rules.deduction` |
 | `snapbend/io/dxf.py` | `snapbend.flat` · `snapbend.flat.part_fields` · `snapbend.flat.roles` · `snapbend.model.geometry` · `snapbend.model.section` |
 | `snapbend/model/corners.py` | `snapbend.model.geometry` |
