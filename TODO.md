@@ -503,49 +503,10 @@ ogni pezzo piccolo e verificabile da solo:
   — non più su questa base: `read_section()` stesso passa a topo
   nativo (MAP.md D43). Si fanno lì, una volta sola, non due (vedi sotto).
 
-## `read_section()` su topo — provato e ritrattato per intero (MAP.md D43, CHIUSA)
-
-`rules/read_section.py` ha importato topo per una notte (prima gli interni
-`topo.core.topology.*`, poi la superficie pubblica
-`load_geometry`+`heal_and_detect`, allora di topo, entrambe verificate funzionanti) ed è
-tornato al loop-walker fatto a mano — non perché rotto, ma perché non
-c'è ancora un consumatore vero (`pippo`) per cui decidere quel
-contratto. `snapbend` oggi importa topo SOLO in `io/dxf.py` e in `flat/` (D51).
-Restano dal giro di stanotte: il rilevamento delle coppie di cerchi e
-l'instradamento dell'arco puro (sella) verso `Cylinder`/`Cone`, portati
-sul loop-walker originale — 167/167 verdi. Storico delle fasi valutate:
-
-- [x] **0. Decisione + `pyproject.toml`** — dipendenza `topo` ora
-  richiesta (non più opzionale), descrizione riscritta.
-- [x] **1. `read_section()` su `topo/core/topology/graph.py` +
-  `loop_finder.py`** — sostituisce `_Edge`/`_split_into_sides`/
-  `_order_chain` fatti a mano. Assorbe qui il caso "profilo ad arco puro
-  → `Cylinder`/`Cone`" (ex punto 3 sopra) direttamente sulla base nuova.
-  Fatto: `topo.load_geometry()` costruisce il `Document`,
-  `build_node_graph()`+`LoopFinder()` camminano il loop chiuso già
-  ordinato. **Ritrattato lo stesso giorno** (vedi sotto): tornato al
-  loop-walker fatto a mano, `snapbend` non importa più topo da
-  `rules/read_section.py`. Sopravvive il risultato buono: caso arco puro
-  (sella, cap→arco→cap, zero flange) riconosciuto, `centerline_segments`/
-  `angles` vuoti per quel caso, campi `pure_arc_radius`/
-  `pure_arc_angle_deg` su `SectionReading` — portati sul walker
-  originale. 1 test nuovo (sella R300/60°/s3), **167/167 verdi**.
-- [x] ~~2. `Cone`/`Cylinder`/`BentProfile.develop()` costruiscono `Edge`~~,
-  ~~3. `io/dxf.py` via `to_topo_result()`~~, ~~4. test → `Edge`~~ —
-  **ritrattate (MAP.md D43), non si fanno.** `topo.load_geometry()` è
-  già il modo con cui topo vuole ricevere geometria da un generatore
-  (il suo stesso docstring usa un settore di cono come esempio) —
-  costruire `Edge` a mano rifarebbe peggio quello che fa già lui.
-  `FlatGeometry` non è ridondante con `Document`: porta `meta`
-  (i numeri leggibili da un piegatore) e `reference_entities` (il
-  margine tratteggiato), roba di dominio `snapbend` che `Document`
-  non ha. D43 resta chiusa alla fase 0-1 sopra.
-
-## `BentProfile` da un disegno letto — resta da fare, indipendente da D43
+## `BentProfile` da un disegno letto — resta da fare
 
 `BentProfile.from_section_reading(reading: SectionReading, calibration=...)`
-per il caso a flange dritte vere (L/U/Z lette da un disegno) — non
-dipende in nessun modo dalla questione Edge/dict sopra, prende in
+per il caso a flange dritte vere (L/U/Z lette da un disegno): prende in
 ingresso `read_section()`'s `centerline_segments`/`angles`/
 `thickness`, stesso formato di oggi.
 
