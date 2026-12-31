@@ -10,7 +10,7 @@ from snapbend.flat.detect import _detect_in_result
 from topo_dxf.layers import LAYER_INNER
 from snapbend.flat.roles import LAYER_HOLE
 from snapbend.flat.thresholds import HOLE_DIAMETER_THRESHOLD
-from snapbend.flat.model import (
+from snapbend.flat.features import (
     HOLE_TYPE_PLAIN,
     HOLE_TYPE_COUNTERSINK,
     HOLE_TYPE_THREADED,

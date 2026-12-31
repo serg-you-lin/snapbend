@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/__init__.py
+snapbend/flat/features/__init__.py
 -------------------------------
 Tipi prodotti da `detect_flat()`: la lettura di processo di un pezzo piano.
 Si attaccano a `cluster.overlay` di topo (l'overlay aperto, topo D44).

@@ -18,7 +18,7 @@ from typing import Callable, List, Optional, Union
 
 import topo
 
-from ..model import BendingLine
+from ..features import BendingLine
 from ..sheet import FlatSheet
 
 

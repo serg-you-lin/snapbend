@@ -52,6 +52,7 @@ file).
   a `Result`. Each adapts in its own session: `flat.result` where topo wants a `Result`.
   trubend-officina: `tests/test_golden_officina.py` reads `flat.entities`, now
   `[b.start[0] for b in flat.bending_lines]`; tried on a copy, its goldens hold.
+  `trubend_officina/reconstruct.py` imports `Section` from `snapbend.core.section`.
 
 ## Openings on the bend line (MAP.md D114)
 

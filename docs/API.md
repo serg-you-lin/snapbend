@@ -7,7 +7,7 @@ solleva, un esempio copiabile.
 
 Organizzato per layer (stesso ordine di `docs/ARCHITECTURE.md`):
 generatori (`core`) → calibrazione/accorciamento (`rules`) → lettura di
-un disegno (`rules`) → modello a quote umane (`model`) → pipeline di comodo (`human_layer`).
+una sezione (`drawing`) → modello a quote umane (`core`) → pipeline di comodo (`human_layer`).
 
 ---
 
@@ -508,7 +508,7 @@ elif reading.is_sheet_metal and reading.pure_arc_radius is not None:
 
 ---
 
-## Modello a quote umane — `snapbend.model.section`
+## Modello a quote umane — `snapbend.core.section`
 
 ### `Section`
 
@@ -546,7 +546,7 @@ flangia è troppo corta per il raggio/angolo delle pieghe adiacenti
 alla calibrazione).
 
 ```python
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 sec = Section.from_external_flanges("L", [100, 110], [90], thickness=3)
 sec.to_dxf("sezione_L.dxf")
 ```
@@ -602,7 +602,7 @@ una riga sola se sono tutti uguali — MAP.md D47) se `include_header=True`.
 `section.to_bent_profile(width, calibration).develop()`.
 
 ```python
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 from snapbend import export_part
 sec = Section.from_external_flanges("L", [100, 110], [90], thickness=3)
 export_part(sec, width=300, path="pezzo.dxf", include_section=True, include_header=True)
@@ -1255,7 +1255,7 @@ for s in find_sections(result):
 
 ```python
 from snapbend import Bend, BentProfile, Calibration, read_section
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 
 # 1. Generare uno sviluppo da parametri, zero disegno coinvolto
 flat = BentProfile(

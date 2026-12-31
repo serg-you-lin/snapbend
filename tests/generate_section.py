@@ -26,7 +26,7 @@ from pathlib import Path
 
 import topo
 
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 
 # same centerline segments and angles as the officina DXF in
 # tests/data/officina/<SHAPE>/ and as the FORME dict in

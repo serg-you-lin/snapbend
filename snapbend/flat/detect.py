@@ -15,7 +15,7 @@ from typing import List, Optional
 
 import topo
 from .roles import HOLE, COUNTERSINK, THREADED_HOLE, BEND, ENGRAVE, MARKING, INVALID, is_structural
-from .model import (
+from .features import (
     BendingLine,
     ClassifiedEntity,
     Engraving,
@@ -130,7 +130,7 @@ def _mark_crossing_holes(result: topo.Result) -> None:
     is unknown, so the area of the part stays the one of its outer. A circle
     that touches the part from outside is a part.
     """
-    from .model import Invalid, REASON_INNER_CROSSES_OUTER
+    from .features import Invalid, REASON_INNER_CROSSES_OUTER
     outers = [topo.to_shapely(c.outer) for c in result.clusters]
     hosts = {}       # index of the circle -> index of the part it crosses
     points = []
@@ -247,7 +247,7 @@ def _mark_invalid_inners(result: topo.Result, min_distance: Optional[float]) -> 
     hole candidates. The void is the innermost one, as in a countersink read as
     a `Hole`: the net area is the same with or without the limit.
     """
-    from .model import Invalid, REASON_INNER_TOO_CLOSE, REASON_INNER_TOUCHES_OUTER
+    from .features import Invalid, REASON_INNER_TOO_CLOSE, REASON_INNER_TOUCHES_OUTER
     limit = max(min_distance or 0.0, TOUCH)
     points = {REASON_INNER_TOUCHES_OUTER: [], REASON_INNER_TOO_CLOSE: []}
     for cluster in result.clusters:
@@ -872,7 +872,7 @@ def _promote_geometric_holes(cluster: topo.Cluster,
 
 def _hole_from_contour(contour, diameter, center, *, hole_type, confidence,
                        geometric_hint="", outer_diameter=None):
-    from .model import Hole
+    from .features import Hole
     return Hole(
         role=HOLE,
         segments=list(getattr(contour, "segments", []) or []),
@@ -889,7 +889,7 @@ def _hole_from_contour(contour, diameter, center, *, hole_type, confidence,
 
 def _labeled_hole_from_contour(contour):
     """`Contour` con ruolo foro da role_rules → `Hole(source="labeled")`."""
-    from .model import Hole
+    from .features import Hole
 
     dia, ctr = _circle(contour)
     hole_type = _ROLE_TO_HOLE_TYPE.get(contour.role, HOLE_TYPE_PLAIN)

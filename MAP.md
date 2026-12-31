@@ -2624,6 +2624,9 @@ Federico: "tutto deve essere sheet, è quella la base".
 - **No `model/geometry.py`** (Federico: it does not belong there). The mirror is topo's
   `mirrored`; the checks went beside the recipes that ask them, `core/wrapped.py` and
   `core/orientation.py`. `polar_point` is no longer public: trigonometry, and nobody used it.
+- **One `model/`**: `flat/model/` is now `flat/features/`, what is found on a flat piece.
+  `Section` moved to `core/`: it describes a part to develop, and only for it `model/`
+  imported `core/`.
 - **A generated piece goes through the same reading as a drawing**, then gets what
   only the recipe knows. A wrong hole is refused when it is added, not on export.
 - **The bend carries its data** (`BendingLine.bend`). On a drawing the angle is not

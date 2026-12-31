@@ -1,5 +1,5 @@
 """
-snapbend/model/section.py
+snapbend/core/section.py
 ------------------------
 A "section" is the SECTION drawing of a bent sheet-metal part, built from
 parameters: shape, centerline segments, angles, thickness, radius.
@@ -177,7 +177,7 @@ class Section:
         `Section` carries no bend radius, so there is no manual mode here;
         `cava` is used for every bend if given.
         """
-        from ..core.bend import Bend, BentProfile
+        from .bend import Bend, BentProfile
         bends = [Bend(angle=abs(180.0 - a), cava=cava) for a in self.angles]
         return BentProfile(
             flanges=self.segments, bends=bends, thickness=self.thickness,

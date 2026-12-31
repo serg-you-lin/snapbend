@@ -18,7 +18,7 @@ import unittest
 
 import topo
 
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 from snapbend.drawing.read_section import SheetThicknessTable, read_section
 
 SHAPES = {

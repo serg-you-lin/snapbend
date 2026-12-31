@@ -15,7 +15,7 @@ import topo
 import topo_dxf
 from snapbend.flat.roles import HOLE, BEND, ENGRAVE
 from snapbend.flat.detect import describe_features
-from snapbend.flat.model import (
+from snapbend.flat.features import (
     Hole, HOLE_TYPE_PLAIN, HOLE_TYPE_COUNTERSINK, HOLE_TYPE_THREADED, BendingLine, Engraving,
 )
 

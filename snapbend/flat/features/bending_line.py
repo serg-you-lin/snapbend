@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/bending_line.py
+snapbend/flat/features/bending_line.py
 -----------------------------------
 Linea di piega letta da `detect_flat()` (arrivata da topo, topo MAP.md D88).
 `start`/`end` sono sempre i capi dell'asse intero; `dashes`, se c'è, è come

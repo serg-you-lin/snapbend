@@ -9,7 +9,7 @@ import unittest
 import math
 
 import topo
-from snapbend.flat.model import (
+from snapbend.flat.features import (
     Hole, BendingLine,
     HOLE_TYPE_UNKNOWN, HOLE_TYPE_PLAIN, HOLE_TYPE_COUNTERSINK, HOLE_TYPE_THREADED,
 )

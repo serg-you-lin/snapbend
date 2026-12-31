@@ -18,7 +18,7 @@ import topo
 from shapely.geometry import LineString
 from shapely.geometry import Point as Point2D
 
-from ..model import BendingLine
+from ..features import BendingLine
 from ..reliefs import bend_ends, ring, samples
 from ..sheet import FlatSheet
 from ..topo_gaps import near

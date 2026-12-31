@@ -12,7 +12,7 @@ import unittest
 import topo
 
 from snapbend.drawing import find_sections
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 from snapbend.drawing.read_section import SheetThicknessTable, read_section
 
 TABLE = SheetThicknessTable(thicknesses_mm=[1.0, 2.0, 3.0, 4.0], tolerance_mm=0.2)

@@ -24,7 +24,7 @@ from .edit import (
     open_angled_ends, open_bends, replace_reliefs, round_corners, trim_bending_lines, widen_gaps,
 )
 from .sheet import FlatSheet
-from .model import (
+from .features import (
     Hole, BendingLine, Engraving, ClassifiedEntity,
     HOLE_TYPE_PLAIN, HOLE_TYPE_COUNTERSINK, HOLE_TYPE_THREADED,
 )

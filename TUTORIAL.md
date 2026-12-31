@@ -140,7 +140,7 @@ indipendentemente dalla forma; perché `Bend(angle=120)` e
 
 ## 3. Il pezzo piegato visto come sezione: `Section`
 
-Prima di andare oltre, guarda `SECTIONS.md` e `snapbend/model/section.py`
+Prima di andare oltre, guarda `SECTIONS.md` e `snapbend/core/section.py`
 (la docstring in cima, non tutto il file): `Section` è il modello che
 porta il VERSO di ogni piega (su/giù, non solo l'angolo) — cosa che
 `BentProfile` deliberatamente non sa (`MAP.md` D1/D23). `tests/

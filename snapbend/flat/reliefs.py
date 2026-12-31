@@ -17,7 +17,7 @@ import topo
 from ..model.relief import (
     OblongRelief, Point, Relief, ReliefCorner, RoundRelief, SquareRelief, along, dot, minus,
 )
-from .model import BendingLine
+from .features import BendingLine
 from .sheet import FlatSheet
 
 _TOUCH = 0.05            # mm — a drawn relief this close to a shape has that shape

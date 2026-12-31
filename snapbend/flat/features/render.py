@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/render.py
+snapbend/flat/features/render.py
 -----------------------------
 Come un elemento di processo si fa disegnare dai renderer di topo.
 

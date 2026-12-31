@@ -6,7 +6,7 @@ whether it is bent sheet metal, then recover the parameters the flat-length
 engine needs.
 
 This is the first piece of the drawing interpreter. It is the inverse of
-snapbend/model/section.py: `Section` builds a section from parameters, this reads
+snapbend/core/section.py: `Section` builds a section from parameters, this reads
 the parameters back from a section.
 
 "Is it bent sheet metal?" - three signals:

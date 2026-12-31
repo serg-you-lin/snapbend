@@ -29,7 +29,7 @@ from .flat.sheet import FlatSheet
 from .rules.deduction import external_flanges_to_centerline
 
 if TYPE_CHECKING:
-    from .model.section import Section
+    from .core.section import Section
 
 
 def develop_from_external_flanges(

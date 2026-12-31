@@ -46,7 +46,7 @@ from .rules.deduction import (
     Calibration, DeductionInfo, bend_deduction, k_din6935, deduction_din6935,
     TIPI_CLIENTE, tipo_cliente_coerente,
 )
-from .model.section import Section, FlangeFace, FlangeQuote
+from .core.section import Section, FlangeFace, FlangeQuote
 from .drawing.read_section import SectionBend, SectionReading, SheetThicknessTable, read_section
 from .rules.officina import set_officina
 from .human_layer import develop_from_external_flanges, export_part

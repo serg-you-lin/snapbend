@@ -15,7 +15,7 @@ import topo
 
 from ..model.bend_result import BendResult
 from ..model.sheet import Sheet
-from .model import BendingLine
+from .features import BendingLine
 
 
 @dataclass(kw_only=True, eq=False)

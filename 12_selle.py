@@ -28,7 +28,7 @@ from pathlib import Path
 
 from snapbend import Cylinder
 from snapbend.io.dxf import write_part_dxf
-from snapbend.model.section import Section
+from snapbend.core.section import Section
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 

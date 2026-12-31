@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/classified.py
+snapbend/flat/features/classified.py
 ---------------------------------
 Una entità classificata da `detect_flat()` senza una classe dedicata
 (marking, work_type custom). Finisce in `cluster.custom` del cluster che la

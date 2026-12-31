@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/invalid.py
+snapbend/flat/features/invalid.py
 ------------------------------
 Una cosa che `detect_flat()` ha letto e giudica non valida per il processo,
 con il motivo: la geometria resta nel file, sul suo layer, e la si vede.

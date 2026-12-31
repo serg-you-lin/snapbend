@@ -1,5 +1,5 @@
 """
-snapbend/flat/model/hole.py
+snapbend/flat/features/hole.py
 ---------------------------
 Foro letto da `detect_flat()` su un contorno interno di topo (arrivato da
 topo, topo MAP.md D88).

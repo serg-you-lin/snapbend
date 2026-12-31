@@ -12,7 +12,7 @@ from typing import Sequence, Tuple
 
 import topo
 
-from ..model import Hole, HOLE_TYPE_PLAIN
+from ..features import Hole, HOLE_TYPE_PLAIN
 from ..roles import HOLE
 from ..sheet import FlatSheet
 from ..topo_gaps import near

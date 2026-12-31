@@ -20,7 +20,7 @@ from ..flat.roles import LAYERS, ROLE_STYLES
 
 if TYPE_CHECKING:
     from ..flat.sheet import FlatSheet
-    from ..model.section import FlangeQuote, Section
+    from ..core.section import FlangeQuote, Section
 
 
 def to_dxf(flat: "FlatSheet", path, annotate: bool = True, show_margin_reference: bool = False):

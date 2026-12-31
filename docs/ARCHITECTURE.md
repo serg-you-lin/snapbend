@@ -131,9 +131,9 @@ flanges, the numbers in `meta`.
 | layer | what | must not import |
 |---|---|---|
 | `rules/` | bend formulas, calibrations, officina folder | topo, and any other layer |
-| `model/` | `Sheet`, `BendResult`, the reliefs, `Section` | `flat/`, `drawing/`, topo_dxf |
-| `flat/` | `FlatSheet`, the reading, `edit/` | `core/`, `drawing/`: it knows no recipe |
-| `core/` | the recipes | `io/`, `drawing/`, topo_dxf |
+| `model/` | what is true without a flat piece: `Sheet`, `BendResult`, the reliefs | every layer above, topo_dxf |
+| `flat/` | `FlatSheet`, the reading, `features/` (`Hole`, `BendingLine`, `Engraving`, `Invalid`), `edit/` | `core/`, `drawing/`: it knows no recipe |
+| `core/` | the recipes, and `Section`, the bent part seen from the side | `drawing/`, topo_dxf |
 | `drawing/` | sheets with views: `read_section`, `find_sections` (D69) | `flat/`, `core/`, `io/` |
 | `io/` | writing DXF | |
 | `human_layer` | outside dimensions, stacked export | |

@@ -40,9 +40,9 @@ snapbend = ["data/*.json", "data/calibrations/*.json"]
 # (flat/), which knows nothing of recipes. Files are written in io/ only.
 [tool.gen_index.layers]
 rules    = ["topo", "topo_dxf", "io", "human_layer", "flat", "core", "model", "drawing"]
-model    = ["topo_dxf", "human_layer", "flat", "drawing"]
+model    = ["topo_dxf", "io", "human_layer", "flat", "core", "drawing"]
 flat     = ["human_layer", "core", "drawing"]
-core     = ["topo_dxf", "io", "human_layer", "drawing"]
+core     = ["topo_dxf", "human_layer", "drawing"]
 drawing  = ["topo_dxf", "io", "human_layer", "flat", "core"]
 # Dentro topo è interno: solo i nomi pubblici (topo MAP.md D120, D122);
 # l'adapter DXF è un pacchetto fratello, topo_dxf (topo D129)

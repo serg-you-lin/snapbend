@@ -16,7 +16,7 @@ from typing import List, Optional, Sequence, Tuple
 import topo
 from shapely.geometry import LineString
 
-from ..model import BendingLine, Hole
+from ..features import BendingLine, Hole
 from ..sheet import FlatSheet
 from ..topo_gaps import TOUCH
 from .common import check_positive, replace_contours, void_items

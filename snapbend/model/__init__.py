@@ -1,5 +1,6 @@
 """
 snapbend/model
 --------------
-The domain: `Sheet`, `BendResult`, the reliefs, `Section`.
+What is true of a bent sheet without a flat piece at hand: `Sheet`,
+`BendResult`, the reliefs.
 """
