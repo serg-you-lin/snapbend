@@ -7,7 +7,7 @@ What the operations on a part already read share (MAP.md D103).
 from __future__ import annotations
 
 import math
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 import topo
 
@@ -24,14 +24,19 @@ def voids(cluster: topo.Cluster) -> List[topo.model.ClosedCurve]:
     diameter, an invalid one with its ring too: that is the material it takes
     at the face.
     """
-    found = [c for c in cluster.inners if c.depth % 2 == 1]
+    return [contour for _, contour in void_items(cluster)]
+
+
+def void_items(cluster: topo.Cluster) -> List[Tuple[object, topo.model.ClosedCurve]]:
+    """(item of the cluster, its contour as `voids()` gives it)."""
+    found = [(c, c) for c in cluster.inners if c.depth % 2 == 1]
     for item in cluster.overlay_voids:
-        diameter = getattr(item, "outer_diameter", None)
+        contour, diameter = item, getattr(item, "outer_diameter", None)
         if diameter:
-            item = topo.model.ClosedCurve(role=item.role, segments=[
+            contour = topo.model.ClosedCurve(role=item.role, segments=[
                 topo.primitives.CircleSeg(center=item.center, radius=diameter / 2.0)])
-        found.append(item)
-    return found + [i for i in cluster.features("invalid") if not i.is_void]
+        found.append((item, contour))
+    return found + [(i, i) for i in cluster.features("invalid") if not i.is_void]
 
 
 def replace_contours(cluster: topo.Cluster, new: Dict[int, topo.Contour]) -> None:

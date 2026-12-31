@@ -255,6 +255,7 @@ class Calibration:
                          riferimento è questa calibrazione (MAP.md D36/D39).
       cava_per_spessore  { "<spessore>": <cava>, ... }  — la via per il raggio
       k_per_materiale    { "acciaio": 0.40, "inox": 0.38, ... }  — il tuo K
+      varco_per_spessore { "<spessore>": <larghezza>, ... }  — aperture sulla piega
       misurati           [ {spessore, cava, angolo, accorciamento_esterno, fonte}, ... ]
       metodo             "inside_sum" — lavori in quote INTERNE: le flange
                          passate sono quote interne, lo sviluppo è la loro
@@ -318,6 +319,34 @@ class Calibration:
         if material in table:
             return float(table[material])
         return None
+
+    def opening_width(self, thickness: float) -> float:
+        """Width of an opening on the bend line, from `varco_per_spessore`,
+        in proportion between two rows; before the first and after the last, that
+        row. A calibration without the table uses that of the package's `default`
+        (MAP.md D115, D116)."""
+        table = self._field("varco_per_spessore")
+        if not table:
+            table = Calibration.load("default", self.CALIBRATIONS_FOLDER)._field("varco_per_spessore")
+        rows = sorted((float(t), float(width)) for t, width in table.items())
+        for (t0, w0), (t1, w1) in zip(rows, rows[1:]):
+            if t0 <= thickness <= t1:
+                return w0 + (w1 - w0) * (thickness - t0) / (t1 - t0)
+        return rows[0][1] if thickness < rows[0][0] else rows[-1][1]
+
+    def min_cut_distance(self, thickness: float, angle_deg: float = 90.0,
+                         material: str = "acciaio") -> float:
+        """How far from the bend line the border of a hole must be for the bend
+        not to pull it out of shape: half the bent zone, with the radius and the K
+        (or the measured value) of this calibration, plus 2t of flat sheet. The
+        2t is shop practice, no norm was found for it (MAP.md D115)."""
+        info = self.deduction_detail(thickness, angle_deg, material=material)
+        radius = info.radius
+        if radius is None:      # a measured value names no radius
+            v_opening = self.v_opening_for_thickness(thickness)
+            radius = radius_from_v_opening(v_opening) if v_opening else default_radius(thickness)
+        bent = bend_allowance_from_deduction(info.value, radius, thickness, angle_deg)
+        return bent / 2.0 + 2.0 * thickness
 
     def _measured_row(self, thickness: float, cava: Optional[float],
                       angle_deg: float) -> Optional[dict]:

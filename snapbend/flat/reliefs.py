@@ -98,7 +98,7 @@ def find_reliefs(result: topo.Result) -> List[CornerRelief]:
     for cluster in result.clusters:
         segments, _ = ring(cluster)
         ends = sorted((end for bend in cluster.features("bending_lines")
-                       for end in _ends(bend, segments)), key=lambda e: (e.index, e.along))
+                       for end in bend_ends(bend, segments)), key=lambda e: (e.index, e.along))
         for k, first in enumerate(ends):
             second = ends[(k + 1) % len(ends)]
             # two ends on the same point of a sharp corner have no order of their own
@@ -113,7 +113,7 @@ def find_reliefs(result: topo.Result) -> List[CornerRelief]:
     return found
 
 
-def _ends(bend: BendingLine, segments: list) -> List[_BendEnd]:
+def bend_ends(bend: BendingLine, segments: list) -> List[_BendEnd]:
     """The two ends of the bend carried onto the outline; an end that never
     meets it is left out."""
     length = math.dist(bend.start, bend.end)

@@ -386,6 +386,8 @@ calibrazione nuda.
 | `.k_for_material(material) -> float \| None` | il K di questa officina per quel materiale |
 | `.centerline_deduction(thickness, angle_deg, cava=None, radius=None, material="acciaio") -> float` | solo il numero |
 | `.deduction_detail(...) -> DeductionInfo` | il numero + provenienza |
+| `.opening_width(thickness) -> float` | width of an opening on the bend line, table `varco_per_spessore`, in proportion between two rows (D115, D116) |
+| `.min_cut_distance(thickness, angle_deg=90, material="acciaio") -> float` | how far a hole must be from the bend line: half the bent zone + 2t (D115) |
 
 **Raises** (`.deduction_detail`/`.centerline_deduction`): `ValueError`
 se la calibrazione non ha tabella cave e non è dato né `cava` né
@@ -1100,6 +1102,112 @@ cut or part in the way.
 ```python
 replace_reliefs(result, OblongRelief(), thickness=3)
 replace_reliefs(result, lambda c: None if c.problem else OblongRelief(width=3, depth=8))
+```
+
+### `find_near_cuts`, `NearCut`
+
+```python
+snapbend.flat.find_near_cuts(result, *, thickness, calibration="default", angle_deg=90,
+                             material="acciaio", min_distance=None) -> list[NearCut]
+```
+
+Every hole or inner contour whose border is nearer than `min_distance` to a bend
+line of its part (D114, D115). `min_distance=None`:
+`Calibration.min_cut_distance(thickness, angle_deg, material)`, half the bent zone
+(radius and K of the calibration) plus 2t; 9.12 mm at 3 mm with the default one.
+The thickness is asked for because a cutting file does not carry it, nor the
+angle: 90° is assumed. The bends must have been read (`features="all"`). Changes
+nothing.
+
+Not listed: a cut that crosses the bend line or lies against it, one beside a stretch already open,
+a notch of the outer.
+
+| field | |
+|---|---|
+| `distance` | from the border of the cut to the bend line |
+| `start`, `end` | the cut projected on the bend line, its whole width |
+| `cluster`, `bend`, `cut` | the part, its `BendingLine`, the `Hole` or `Contour` |
+
+**Raises** `ValueError` on a measure that is not valid.
+
+### `open_bends`, `BendOpening`
+
+```python
+snapbend.flat.open_bends(result, opening=None, *, thickness, calibration="default", angle_deg=90,
+                         material="acciaio", min_distance=None, at=None, move_touching=False) -> Result
+snapbend.flat.BendOpening(shape="stadium", width=None, overhang=0.0)   # or "rectangle"
+```
+
+A small opening on the bend line beside each cut too near it, so the bend does
+not pull it out of shape. **With `opening=None` nothing is cut**, each cut is only
+reported. The straight sides are as long as the cut is wide along the bend, plus
+`overhang` at each end; the round ends of a stadium come after them. `width=None`:
+`Calibration.opening_width(thickness)`; in the default one 1.0 mm up to 3 mm of
+sheet, then 0.2 more per mm (1.2 at 4, 2.0 at 8). `at`: only these, picked from `find_near_cuts` on the same `result`. Two
+openings with less than their width between them become one. The bend line is cut at
+the opening, one `BendingLine` per piece; they still count as one bend. The dashes
+of a cut line are dropped: `trim_bending_lines` after, not before.
+
+A cut so near that its own opening would touch it gets none, only a warning. With
+`move_touching=True` it is moved instead, square to the bend, until its nearest
+side lies on the bend line (D117); a straight side cuts the bend line too. Texts
+and loose marks drawn on it stay where they are. To move only some, pass them in
+`at`.
+
+**Mutates** `result` (`inners`, the overlay) and returns it. **Warns** in `result.warnings`:
+`cut-near-bend` (nothing was asked for), `cut-touches-opening` (left as it was, or
+no room to move it), `cut-moved` (with the millimetres), `bend-opening-skipped` (it
+would touch another cut or the border).
+**Raises** `ValueError`, with `result` untouched, on a measure that is not valid.
+
+```python
+open_bends(result, BendOpening(), thickness=3)
+open_bends(result, BendOpening("rectangle", width=1.5), thickness=3, min_distance=12)
+```
+
+### `find_angled_ends`, `AngledEnd`
+
+```python
+snapbend.flat.find_angled_ends(result, *, thickness, calibration="default", v_opening=None) -> list[AngledEnd]
+```
+
+Every end of a bend where the outline does not go straight across and a side comes
+inwards over the die, `v_opening / 2` on each side of the bend line (D118): a
+flange cut at 45° to be welded, as in a frame. `v_opening=None`:
+the die of the calibration for the thickness; the default one knows none, and without
+a die the answer is empty. The bends must have been read (`features="all"`). Changes nothing.
+
+| field | |
+|---|---|
+| `at` | where the bend line meets the outline |
+| `angle` | of the material there, in degrees; 180 (within 0.5) is straight across and not listed; a 45° mitre on one side is 135 |
+| `length` | of the opening: how far the side comes in over the die, projected on the bend line |
+| `end` | where it ends on the bend line |
+| `cluster`, `bend` | the part and its `BendingLine` |
+
+**Raises** `ValueError` on a measure not finite or not > 0.
+
+### `open_angled_ends`
+
+```python
+snapbend.flat.open_angled_ends(result, opening=None, *, thickness, calibration="default",
+                               v_opening=None, at=None) -> Result
+```
+
+A `BendOpening` cut from the outline along the bend at each of those ends, or only
+at the ones in `at`. **With `opening=None` nothing is cut.** The straight sides stop
+at `AngledEnd.end`; width as in `open_bends`. The bend line is cut there, its dashes
+dropped.
+
+**Mutates** `result` (`outer`, `bending_lines`) and returns it. **Warns**:
+`bend-end-angled` (nothing was asked for), `bend-opening-skipped` (another cut in the
+way, or the part would come apart), `die-unknown` (an opening asked for without a die:
+nothing is cut). **Raises** `ValueError`, with `result` untouched,
+on a measure that is not valid.
+
+```python
+ends = find_angled_ends(result, thickness=3, v_opening=24)
+open_angled_ends(result, BendOpening(), thickness=3, at=[e for e in ends if e.angle < 150])
 ```
 
 ### `add_tabs`

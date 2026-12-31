@@ -14,7 +14,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
-from typing import Callable, Optional, Union
+from typing import Callable, List, Optional, Union
 
 import topo
 
@@ -38,6 +38,22 @@ DashRule = Callable[[BendingLine], Optional[DashPattern]]
 _MIN_PIECE = 1e-6   # mm — un pezzo più corto è rumore del taglio, non una piega
 
 
+def cut_bend(bend: BendingLine, ring: list, keep: str) -> List[BendingLine]:
+    """The pieces of `bend` "inside" or "outside" the closed `ring`, one
+    `BendingLine` each, without dashes (they were measured on the old axis). The
+    same object, alone, if nothing is cut or the bend runs along the border."""
+    axis = topo.primitives.LineSeg(start=bend.start, end=bend.end)
+    try:
+        pieces = topo.geometry.cut_by(axis, ring, keep=keep)
+    except ValueError:
+        return [bend]
+    pieces = [p for p in pieces if math.dist(p.start, p.end) > _MIN_PIECE]
+    if len(pieces) == 1 and pieces[0].start == bend.start and pieces[0].end == bend.end:
+        return [bend]
+    return [dataclasses.replace(bend, start=tuple(p.start), end=tuple(p.end),
+                                length=math.dist(p.start, p.end), dashes=[]) for p in pieces]
+
+
 def clip_bending_lines(result: topo.Result) -> topo.Result:
     """
     Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del
@@ -58,17 +74,11 @@ def clip_bending_lines(result: topo.Result) -> topo.Result:
             continue
         kept = []
         for bl in lines:
-            axis = topo.primitives.LineSeg(start=bl.start, end=bl.end)
-            try:
-                pieces = topo.geometry.cut_by(axis, cluster.outer.segments, keep="inside")
-            except ValueError:
-                kept.append(bl)   # corre lungo il bordo: né dentro né fuori, resta com'è
+            pieces = cut_bend(bl, cluster.outer.segments, "inside")
+            kept += pieces
+            if len(pieces) == 1 and pieces[0] is bl:
                 continue
-            pieces = [p for p in pieces if math.dist(p.start, p.end) > _MIN_PIECE]
-            if len(pieces) == 1 and pieces[0].start == bl.start and pieces[0].end == bl.end:
-                kept.append(bl)
-                continue
-            lost = bl.length - sum(math.dist(p.start, p.end) for p in pieces)
+            lost = bl.length - sum(p.length for p in pieces)
             if pieces:
                 result.warnings.append(topo.Diagnostic(
                     "bend-shortened",
@@ -81,9 +91,6 @@ def clip_bending_lines(result: topo.Result) -> topo.Result:
                     f"bend of {cluster.label or 'part'} wholly outside the outer, removed",
                     points=[bl.start, bl.end],
                 ))
-            kept += [dataclasses.replace(bl, start=tuple(p.start), end=tuple(p.end),
-                                         length=math.dist(p.start, p.end), dashes=[])
-                     for p in pieces]
         cluster.overlay.attach("bending_lines", kept)
     return result
 

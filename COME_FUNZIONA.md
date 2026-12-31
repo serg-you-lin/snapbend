@@ -118,11 +118,17 @@ nude (`din6935`). MAP D60.
   "nome": "officina di Tizio",
   "cava_per_spessore": { "1": 8, "2": 12, "3": 16, "4": 20, "5": 25 },
   "k_per_materiale":   { "acciaio": 0.40, "inox": 0.38, "alluminio": 0.41 },
+  "varco_per_spessore": { "3": 1.0, "4": 1.2, "8": 2.0 },
   "misurati": [
     { "spessore": 3, "cava": 16, "angolo": 90, "accorciamento_esterno": 5.222, "fonte": "L3.bnc" }
   ]
 }
 ```
+
+`varco_per_spessore` è la larghezza delle aperture sulla linea di piega accanto
+ai fori troppo vicini: fra due righe si va in
+proporzione, fuori dalla tabella vale la riga più vicina. Se manca si usa quella
+di `default.json` (MAP D115, D116).
 
 Ogni calibrazione è un file **completo**, senza ereditarietà da un'altra
 (`MAP.md` D5). `BentProfile(..., material="inox")` sceglie quale riga di

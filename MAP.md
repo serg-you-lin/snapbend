@@ -2534,3 +2534,77 @@ Federico: "tutto deve essere sheet, è quella la base".
   45°. Federico, shown one with a torn relief at 45°: it could do, but there it is
   usually left alone. One shape for all skips it with a warning, `relief-kept`; a
   rule that gives it a shape gets a `ValueError`.
+
+### D114 — openings on the bend line beside the cuts too near it (Federico, 31 Dec 2026)
+- A hole or a window too near a bend comes out of shape over the die. The cure is
+  a small opening on the bend line, a stadium or a rectangle, as wide as the
+  sheet is thick unless the caller says otherwise.
+- **Nothing is cut by default** (Federico: "None"): `open_bends()` without a
+  `BendOpening` only warns. No callable rule as in D113: the standard measure is
+  snapbend's, the caller changes a number.
+- **The distance**: r + 2t from the bend line to the border of the cut, r = t when
+  not known (D62). Federico asked for the ISO one; three searches found no ISO or
+  DIN text with a formula (DIN 6932 may have it, not read). r + 2t is what one laser
+  shop publishes; others say 2.5t + r. To replace if the norm turns up.
+- **Claude's choices, to confirm**: stadium as the default shape; one thickness
+  of overhang at each end; only the part of a big cut that is within the
+  distance counts; two openings with less than their width between become one.
+- **Not a corner relief**: an inner contour on one bend, so it is neither a
+  `Relief` nor in `find_reliefs`. It is added with `add_inner`, and the bend line
+  stays whole, as across a hole (D101).
+- **Left out**: a cut that crosses the bend line, and one so near that the opening
+  would touch it (`bend-opening-skipped`): see `TODO.md`. Version **0.22.0**.
+
+### D115 — openings on a bend: length from the hole, width and distance from the calibration (Federico, 31 Dec 2026; reopens D114 on these points)
+- **Length**: the straight sides end where the widest part of the hole projects on
+  the bend line, for the stadium (round ends after them) and for the rectangle.
+  No overhang unless asked for. The whole cut counts, not only its near part.
+- **Width**: not the thickness but a table of the calibration,
+  `varco_per_spessore`: 1.0 mm, never less, and 1.2 from 4 mm up. Each row holds
+  from its thickness on (Claude's reading of "raise it a couple of tenths from
+  4 mm": one step). A calibration without the table uses the default one.
+- **Distance**: "ISO" meant the default calibration with its K. Half the bent zone,
+  from the radius and the K (or the measured value), plus 2t; 9.12 mm at 3 mm, it
+  was 9. The 2t stays shop practice. The angle of a read bend is not known: 90°
+  unless given.
+
+### D116 — openings on a bend: the bend line is cut there, the width grows with the thickness (Federico, 31 Dec 2026; reopens D114 and D115 on these points)
+- **Bend lines**: cut at each opening, one `BendingLine` per piece; the void between
+  keeps them one bend (D80). Same cut as `clip_bending_lines`, now one function,
+  `cut_bend`. The dashes are dropped, as in D90. A line across a plain hole is
+  still not touched.
+- **Width**: 1.0 mm up to 3 mm of sheet, 1.2 at 4, 2.0 at 8: the 2 mm is a relief
+  Federico cut on 8 mm, "it went rather well". The points are on one line, 0.2 per
+  mm, so the table is read in proportion between two rows, not in steps. Above 8
+  the line is carried on to 4.4 at 20 mm: Claude's, not tried on a part.
+
+### D117 — a cut that touches its opening: said, and on request moved onto the bend line (Federico, 31 Dec 2026)
+- A hole, slot or window nearer than half the width of the opening gets no opening.
+  By default a warning, `cut-touches-opening`; with `move_touching=True` the cut
+  itself moves, square to the bend, until its nearest side lies on the bend line.
+  Not joined to the opening, as Claude had proposed: a `Hole` stays a `Hole`.
+- Every move is said, with the millimetres (`cut-moved`): it changes a dimension of
+  the part. No room, or something inside the cut: it stays, with the warning.
+- Where a straight side ends up on the bend line the line is cut, as at an opening
+  (D116). A round hole touches it in one point and the line stays whole.
+- The move is measured on the true curves (`topo.geometry.gap`). `NearCut.cut` is
+  now the cluster's own item for a countersink too.
+
+### D118 — openings where a bend meets the outline at an angle (Federico, 31 Dec 2026)
+- The side of a frame: the flange is cut at 45° to be welded to the next one. Over
+  the die the slanted side has no sheet in front of it and a bulge comes out, to be
+  ground off. An opening from the edge along the bend avoids it.
+- **Length** (Federico's sketch): the edge of the die, half its V off the bend line,
+  meets the slanted side; that point projected on the bend line is where the
+  straight sides end. Both sides of the bend are looked at, the longer one counts.
+- **Always computed when the angle is not 180°, cut only if asked** (Federico):
+  `find_angled_ends` gives angle and length, the caller chooses, for example by the
+  angle. Where no side comes in (a box corner) there is nothing to open.
+- **The angle** is between the outline at the bend and at the two edges of the die,
+  so a corner a few tenths off the bend line is still seen.
+- **The die is the caller's** (Federico): `v_opening`, or a calibration that has its
+  dies. None known, nothing cut and a warning, `die-unknown`; no die is guessed from
+  the thickness.
+- Its own function beside `open_bends`: that one adds an inner beside a hole, this
+  one changes the outer. Same `BendOpening`, same widths (D116).
+- Tried on the bent drawings in `tests/data/flat`: two of them are in the tests.

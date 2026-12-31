@@ -45,6 +45,17 @@ file).
 - [ ] **`export_part` takes no features** (MAP.md D101, D102): it develops the
   part inside, so holes and corners cannot be added before it writes.
 
+## Openings on the bend line (MAP.md D114)
+
+- [ ] **The 2t of flat sheet in `Calibration.min_cut_distance`** (D115) is shop
+  practice; DIN 6932 (rules for bent parts) may say better, not read.
+- [ ] **Width above 8 mm** (D116): the last row, 4.4 at 20 mm, only carries on the
+  line through Federico's two values; no part was cut with it.
+- [ ] **A cut that crosses the bend line** is left as it is without a warning
+  (D114). When a real case asks.
+- [ ] **`open_bends` on real flats judged by eye**: it runs on the drawings in
+  `tests/data/flat`, nobody has looked at the result yet.
+
 ## `BentPanel` (MAP.md D105)
 
 - [ ] When a real case asks: **replace the relief where a wall goes on beside its

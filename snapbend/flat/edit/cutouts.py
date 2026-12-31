@@ -17,7 +17,7 @@ import topo
 from ..model import Hole, HOLE_TYPE_PLAIN
 from ..roles import HOLE
 from ..topo_gaps import near
-from .common import check_positive, voids
+from .common import check_positive, void_items
 
 
 def add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) -> topo.Result:
@@ -39,7 +39,7 @@ def add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) 
         diameter=float(diameter), center=(x, y), hole_type=HOLE_TYPE_PLAIN,
         confidence=1.0, source="labeled",
     )
-    cluster = _part_around(result, hole, f"add_hole(): the hole at ({x:.3f}, {y:.3f})")
+    cluster = part_around(result, hole, f"add_hole(): the hole at ({x:.3f}, {y:.3f})")
     cluster.add_feature("holes", hole)
     return result
 
@@ -65,7 +65,7 @@ def add_inner(result: topo.Result, contour: Sequence) -> topo.Result:
         raise ValueError("add_inner(): not one closed contour.")
     ring = read.clusters[0].outer
     x, y = ring.centroid
-    cluster = _part_around(result, ring, f"add_inner(): the contour around ({x:.3f}, {y:.3f})")
+    cluster = part_around(result, ring, f"add_inner(): the contour around ({x:.3f}, {y:.3f})")
     cluster.inners.append(topo.Contour.from_segments(
         list(ring.segments), topo.model.ContourRole.INNER))
     try:
@@ -76,9 +76,10 @@ def add_inner(result: topo.Result, contour: Sequence) -> topo.Result:
     return result
 
 
-def _part_around(result: topo.Result, ring, what: str) -> topo.Cluster:
+def part_around(result: topo.Result, ring, what: str, ignore=None) -> topo.Cluster:
     """The part `ring` can be cut in: the smallest that holds it, an island
-    before the part around its window."""
+    before the part around its window. ValueError if it touches another cut;
+    `ignore` is the cut it takes the place of."""
     shape = topo.to_shapely(ring)
     around = [c for c in result.clusters
               if topo.to_shapely(c.outer).contains_properly(shape)
@@ -88,7 +89,8 @@ def _part_around(result: topo.Result, ring, what: str) -> topo.Cluster:
     cluster = min(around, key=lambda c: c.outer.area)
     # the islands in the windows of this part are cuts to it as well
     holders = {id(c) for c in around}
-    others = voids(cluster) + [c.outer for c in result.clusters if id(c) not in holders]
+    others = [v for item, v in void_items(cluster) if item is not ignore] + [
+        c.outer for c in result.clusters if id(c) not in holders]
     for other in others:
         if topo.to_shapely(other).intersects(shape) or near(other, ring) is not None:
             raise ValueError(f"{what} touches or overlaps another cut.")

@@ -34,6 +34,8 @@ Quelli che generano il DXF richiedono topo
 | `18_edit_read_part.py` | `snapbend.flat.add_hole`, `.add_inner`, `.chamfer_corners`, `.round_corners` | the same operations on a flat pattern read from a DXF (D103): before and after in two files, then a hole over another, refused. Writes to `_debug/`, outside the repo |
 | `19_panel.py` | `FlatSheet`, `BentPanel`, `PanelSide`, the reliefs | the same box with a round, square and oblong relief, walls that cover, mitred and short lips, an octagon, a sheet with no bends, and a wrong design that gives warnings (D104, D105). Writes to `_debug/`, outside the repo |
 | `20_replace_reliefs.py` | `snapbend.flat.find_reliefs`, `.replace_reliefs` | the round reliefs of a box read from a DXF turned into torn ones, all, then only those a rule picks (D113). Writes to `_debug/`, outside the repo |
+| `21_open_bends.py` | `snapbend.flat.find_near_cuts`, `.open_bends` | openings on the bend line beside the holes too near it: none by default, stadiums, rectangles, a thicker sheet, a hole that touches the opening moved onto the bend (D114–D117). Writes to `_debug/`, outside the repo |
+| `22_open_angled_ends.py` | `snapbend.flat.find_angled_ends`, `.open_angled_ends` | the side of a frame, flange cut at an angle: an opening at both ends of the bend, only at the 45° one, with a wider die (D118). Writes to `_debug/`, outside the repo |
 
 ## Generatori — non sono script di esplorazione
 
