@@ -1,11 +1,11 @@
 # snapbend — working agreement
 
 Sheet-metal engine on top of topo. Three jobs: **compute** a flat pattern from
-parameters (`Cone`, `Cylinder`, `BentProfile`, `BentPanel`, pure math, zero dependencies),
+parameters (`Cone`, `Cylinder`, `BentProfile`, `BentPanel`),
 **read** a contour to tell whether it is a bent sheet and with what measures
 (`read_section`), and **read a flat cutting file** on top of `topo.heal()` —
-holes, countersinks, threaded holes, bends, engraving (`snapbend.flat`, needs
-topo). snapbend is where process meaning lives: topo says "circle", snapbend
+holes, countersinks, threaded holes, bends, engraving (`snapbend.flat`). Computed or
+read, the flat piece is one object, `FlatSheet`, with the same operations (MAP.md D119). snapbend is where process meaning lives: topo says "circle", snapbend
 says "hole to drill".
 
 Python 3.11 · version in `pyproject.toml` · `import snapbend`.
@@ -37,9 +37,11 @@ file as topo's `scripts/gen_index.py` — change it in one, copy to the other.
 
 ## Non-negotiables
 
-1. **The calculation does not know topo exists.** `core/`, `model/`, `rules/`
-   never import topo (checked by `tests/test_index.py`). topo enters only in
-   `io/dxf.py`, `flat/` and `drawing/` (MAP.md D69).
+1. **One flat piece.** Recipes and drawings both end in a `FlatSheet`; an operation
+   is written once, for it. topo is a dependency and its primitives are the
+   only geometry, no dicts; only `rules/` (the bend formulas) stays without it. What
+   nobody said (thickness, material, angle) is `None` and asked for, never assumed
+   (MAP.md D119). Layers: `pyproject.toml`, checked by `tests/test_index.py`.
 2. **Geometry is topo's, meaning is snapbend's.** "Concentric circles", "an
    arc around a circle", a contour's shape come from topo
    (`concentric_groups`, `arcs_around`, `contour_shape`). If a geometric fact

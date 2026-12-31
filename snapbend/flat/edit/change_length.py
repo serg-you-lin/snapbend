@@ -19,12 +19,15 @@ from typing import Iterable, List, Optional, Tuple
 
 import topo
 
+from ..sheet import FlatSheet
 from .common import replace_contours
 
 _ON_LINE = 1e-6    # mm — a point closer to the line is on it
 _JOIN = 1e-6       # mm — two piece ends closer than this are one point
 _ROUNDING = 0.01   # mm — drift a drawing with rounded coordinates may show: an
                    # edge still perpendicular, a bend stroke still on the line
+
+_STILL_TRUE = ("split", "WARNING")   # what stays in `meta` when the size changes
 
 Point = Tuple[float, float]
 
@@ -272,7 +275,7 @@ def _reach(result: topo.Result, line: _Line) -> float:
     return 4 * (math.hypot(max(xs) - min(xs), max(ys) - min(ys)) + 1.0)
 
 
-def change_length(result: topo.Result, start: Point, end: Point, by: float) -> topo.Result:
+def change_length(flat: FlatSheet, start: Point, end: Point, by: float) -> FlatSheet:
     """
     The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across
     the line through `start` → `end` (MAP.md D98, D100): everything on the left
@@ -294,18 +297,25 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
     side); for several bends, call it once per bend and read each next bend
     from the result, which has moved. `snapbend.bend_stretch` gives `by`.
 
-    Mutates `result` in place — the contours of every cluster, the overlay
-    items, `result.loose`, `result.texts` (position and drawn geometry; a
+    What is no longer true is dropped: the `rule`, K and deduction of a bend on
+    the line, the `position` of every bend, `flanges`, `sides` and the sizes in
+    `meta`, where `length_changed` lists each `by`.
+
+    Mutates `flat` in place — the contours of every cluster, the overlay
+    items, `loose`, `texts` (position and drawn geometry; a
     text's `measures` are left as they were) — and returns it. Raises
-    `ValueError`, with `result` untouched, if `by` is 0 or not finite, if
+    `ValueError`, with `flat` untouched, if `by` is 0 or not finite, if
     `start` and `end` are the same point, or if the strip is not clear.
     """
     if not isinstance(by, (int, float)) or not math.isfinite(by) or by == 0:
         raise ValueError(f"change_length(): by must be a finite number other than 0, got {by!r}")
     if math.dist(start, end) <= _ON_LINE:
         raise ValueError("change_length(): start and end are the same point, no line")
-    line = _Line(start, end, float(by))
+    result, line = flat.result, _Line(start, end, float(by))
     strip = line.strip(_reach(result, line) + abs(by)) if by < 0 else []
+
+    on_line = [b.bend for b in flat.bending_lines if b.bend is not None
+               and all(abs(line.side(p)) <= _ROUNDING for p in (b.start, b.end))]
 
     # everything is computed before anything is assigned: a refusal leaves
     # the result as it was
@@ -325,4 +335,13 @@ def change_length(result: topo.Result, start: Point, end: Point, by: float) -> t
         replace_contours(cluster, new)
     result.loose = loose
     result.texts = texts
-    return result
+    for bend in flat.bends:
+        bend.position = None
+        if any(bend is b for b in on_line):
+            bend.rule, bend.source, bend.fallback = "changed", "", False
+            bend.k_factor = bend.deduction = bend.setback = None
+            bend.bend_allowance = 0.0
+    flat.flanges, flat.sides, flat.reference = [], [], []
+    flat.meta = {**{k: flat.meta[k] for k in _STILL_TRUE if k in flat.meta},
+                 "length_changed": [*flat.meta.get("length_changed", []), by]}
+    return flat

@@ -46,12 +46,12 @@ def main() -> None:
     ).develop()
     faceted.to_dxf(OUTPUT_DIR / "confronto_cono_sfaccettato.dxf")
 
-    result_smooth = smooth.to_topo_result()
-    result_faceted = faceted.to_topo_result()
-    area_smooth = result_smooth.parts[0].outer.area
-    area_faceted = result_faceted.parts[0].outer.area
-    bbox_smooth = result_smooth.parts[0].outer.bbox
-    bbox_faceted = result_faceted.parts[0].outer.bbox
+    result_smooth = smooth
+    result_faceted = faceted
+    area_smooth = result_smooth.clusters[0].outer.area
+    area_faceted = result_faceted.clusters[0].outer.area
+    bbox_smooth = result_smooth.clusters[0].outer.bbox
+    bbox_faceted = result_faceted.clusters[0].outer.bbox
 
     facet_span = faceted.meta["n_facets"] * faceted.meta["facet_angle_deg"]
     smooth_span = smooth.meta["sector_angle_deg"]

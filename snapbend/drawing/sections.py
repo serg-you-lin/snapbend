@@ -16,13 +16,12 @@ conosce solo linee, archi e cerchi.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import List, Optional, Union
 
 import topo
 
-from ..rules.read_section import SectionReading, SheetThicknessTable, read_section
+from .read_section import SectionReading, SheetThicknessTable, read_section
 
 ClosedContour = Union[topo.model.Contour, topo.model.ClosedCurve]
 
@@ -75,24 +74,6 @@ def _contours(result: topo.Result) -> List[tuple]:
 def _read(contour: ClosedContour, table: SheetThicknessTable) -> Optional[SectionReading]:
     """`read_section()` sugli spigoli del contorno; `None` se ha spigoli che
     `read_section()` non conosce (spline, ellisse)."""
-    entities = []
-    for seg in contour.segments:
-        entity = _entity(seg)
-        if entity is None:
-            return None
-        entities.append(entity)
-    return read_section(entities, table=table)
-
-
-def _entity(seg) -> Optional[dict]:
-    """Segmento nativo di topo -> entità dello schema di `read_section()`
-    (angoli in gradi; topo li tiene in radianti)."""
-    if isinstance(seg, topo.primitives.LineSeg):
-        return {"type": "line", "start": seg.start, "end": seg.end}
-    if isinstance(seg, topo.primitives.CircleSeg):
-        if seg.full:
-            return {"type": "circle", "center": seg.center, "radius": seg.radius}
-        return {"type": "arc", "center": seg.center, "radius": seg.radius,
-                "start_angle": math.degrees(seg.start_angle),
-                "end_angle": math.degrees(seg.end_angle), "ccw": seg.ccw}
-    return None
+    if not all(isinstance(s, (topo.primitives.LineSeg, topo.primitives.CircleSeg)) for s in contour.segments):
+        return None
+    return read_section(contour.segments, table=table)

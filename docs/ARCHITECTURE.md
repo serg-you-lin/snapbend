@@ -23,7 +23,7 @@ non il codice.
   fori sulle viste come notazione del disegno.
 - **snapbend** (questo repo) — sa cosa sia la lamiera piegata. Tre lavori:
   **calcolare** uno sviluppo da parametri (`Cone`, `Cylinder`,
-  `BentProfile`, `BentPanel`, `FlatSheet`: tutti `Sheet`), **leggere** un contorno per capire se è lamiera
+  `BentProfile`, `BentPanel`: tutti `Sheet`), **leggere** un contorno per capire se è lamiera
   piegata e con che misure (`read_section`), e **leggere un file di
   taglio** sopra `topo.heal()` — fori, svasature, filettati, pieghe,
   incisioni (`snapbend.flat`).
@@ -101,53 +101,47 @@ arco puro (secondo gruppo), o nessuno dei due (`notes` dice perché).
 
 ## Cosa manda pippo a snapbend, oggi
 
-`read_section(entities: List[dict], ...)` prende in ingresso una
-lista di dict grezzi (`{"type": "line", ...}`) — lo stesso schema che
-`Cone`/`Cylinder`/`BentProfile` producono generando, e che
-`topo.load_geometry()` accetta come "geometria da un generatore"
-(MAP.md D43). `snapbend` non importa topo da nessuna parte tranne
-`io/dxf.py`, `flat/` (la lettura di un pezzo piano, D51) e `drawing/` (D69), lettura di una
-sezione compresa — provato il contrario per una notte
-intera (D43), tornato indietro: non perché non funzionasse (167/167
-verdi anche lì), ma perché decidere QUEL contratto oggi vorrebbe dire
-indovinare cosa vorrà pippo, che non esiste ancora. Se pippo arriverà con
-già in mano `cluster.outer.segments` di topo (probabile, se usa
-`topo.heal()` per i cluster) e fargli ricostruire dict grezzi da
-lì sarà uno spreco visibile, si riapre la domanda allora — con pippo
-vero davanti, non immaginato.
+`read_section(segments, ...)` takes topo primitives in any order, so pippo passes
+`cluster.outer.segments` as it is; `snapbend.drawing.find_sections(result)` does it
+for a whole sheet of views. Until D119 it took dicts, for the reasons in D43.
 
 ---
 
-## Layer di `snapbend`, dipendenza in una direzione sola
+## The layers of `snapbend`
 
 ```
-core/        matematica di piega pura (Bend, K-factor, DIN 6935)
-             ZERO dipendenze — non importa topo, non importa niente
-             sopra di lui
-model/       Section, FlatGeometry — struttura dati di dominio,
-             ancora senza topo
-rules/       deduction.py + read_section.py — entrambi puri, zero topo
-io/          dxf.py — importa topo, per scrivere
-human_layer  API pubblica di comodo (quote esterne, export a livelli)
-flat/        lettura di processo di un pezzo piano sopra topo (D51):
-             fori, svasature, filettati, pieghe, incisioni — richiede topo;
-             corner reliefs on request (reliefs.py, D113);
-             openings on a bend beside near cuts, on request (edit/bend_openings.py, D114),
-             and at its ends where the outline is at an angle (edit/angled_ends.py, D118);
-             la importa solo io/dxf.py, per to_topo_result()
-             flat/edit/: operations that change a read part (D103); the
-             reading never imports them (tests/test_index.py)
-drawing/     tavola a viste sopra topo.island() (D69): quali anelli chiusi
-             sono sezioni di lamiera, letti da rules/read_section
+   recipes                          drawings
+   core/: Cone, Cylinder,           DXF -> topo Document
+   BentProfile, BentPanel                |
+        |  develop()                     |  detect_flat()
+        v                                v
+        +---------> FlatSheet <----------+      flat/sheet.py
+                        |  ^
+                        |  |  flat/edit/: holes, corners, reliefs, openings,
+                        |  +- tabs, longer flanges: same functions for both
+                        v
+                 to_dxf(), to_json()            io/
 ```
 
-`core/`, `model/`, `rules/` non sanno che topo esiste, punto — qualunque
-codice nuovo che gli farebbe importare topo è nel posto sbagliato. Le due
-eccezioni volute sono deleghe dentro un metodo, non import di modulo:
-`FlatGeometry.to_dxf()`/`.to_topo_result()` e `Section.to_dxf()` chiamano
-`io/dxf.py`. `core/` usa `model/` (`FlatGeometry` è quello che ritorna). La
-regola la controlla `tests/gen_index.py --check` (in `tests/test_index.py`),
-configurata in `pyproject.toml`.
+There is one flat piece (MAP.md D119). A recipe draws its outline with topo
+primitives and hands it to the same reading a drawing goes through
+(`flat/build.py`), then adds what only a recipe knows: each `BendResult` on its line, the
+flanges, the numbers in `meta`.
+
+| layer | what | must not import |
+|---|---|---|
+| `rules/` | bend formulas, calibrations, officina folder | topo, and any other layer |
+| `model/` | `Sheet`, `BendResult`, the reliefs, `Section` | `flat/`, `drawing/`, topo_dxf |
+| `flat/` | `FlatSheet`, the reading, `edit/` | `core/`, `drawing/`: it knows no recipe |
+| `core/` | the recipes | `io/`, `drawing/`, topo_dxf |
+| `drawing/` | sheets with views: `read_section`, `find_sections` (D69) | `flat/`, `core/`, `io/` |
+| `io/` | writing DXF | |
+| `human_layer` | outside dimensions, stacked export | |
+
+The reading never imports `flat/edit/`. What nobody said is `None` in `Sheet`, and
+whoever needs it asks for it with a `ValueError`. Two methods import `io/` inside
+their body: `FlatSheet.to_dxf()` / `.to_json()` and `Section.to_dxf()`. The rule is in
+`pyproject.toml`, checked by `tests/gen_index.py --check` (in `tests/test_index.py`).
 
 ## Cosa espone `snapbend`, per chi ci costruisce sopra
 
@@ -173,18 +167,13 @@ esterno ipotetico:
   `clip_bending_lines()` le accorcia all'outer dopo che il chiamante gli ha
   tolto materiale (D90).
   Una piega è una linea che attraversa il pezzo (D52), anche se un vuoto la
-  interrompe (D53). Non entra in `snapbend.__all__`: richiede topo.
-- `FlatGeometry` — entities/meta grezzi, per chi vuole la propria
-  pipeline topo invece di `to_dxf()`.
+  interrompe (D53).
+- `FlatSheet.result`: the `topo.Result`, for whoever goes on with topo.
 
 ---
 
 ## Cosa non è ancora pulito (onesto, non nascosto)
 
-- Il contratto di ingresso di `read_section()` (dict vs segmenti
-  topo nativi) — deciso quando pippo esiste, non prima: decidere ora su
-  un consumatore immaginario è il modo in cui è nata (e si è ritrattata)
-  tutta la parentesi topo di MAP.md D43.
 - Dove snapdraw entra nel flusso rispetto a `heal()` (sopra, nel
   diagramma): snapdraw assegna i ruoli di cornice e cartiglio agli edge
   prima della lettura di topo (`heal` o `island`, scelta del chiamante).

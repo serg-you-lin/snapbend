@@ -76,7 +76,7 @@ def run_pipeline(
 
     doc_out = None
     if do_write:
-        doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
+        doc_out = topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)
 
     output = {
         "doc": doc,
@@ -97,7 +97,7 @@ def run_pipeline(
 
         tmp.close()
 
-        (doc_out or topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)).saveas(tmp.name)
+        (doc_out or topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)).saveas(tmp.name)
 
         reloaded_doc = topo_dxf.load_dxf(tmp.name, explode_inserts=True)
 

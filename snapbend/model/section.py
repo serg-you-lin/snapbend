@@ -50,7 +50,8 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-from .geometry import FlatGeometry
+import topo
+
 
 # Inner radius of the test sections: a fixed 1 mm, the same for every
 # thickness. A symbolic minimum bend radius; it does not touch the
@@ -374,16 +375,18 @@ class Section:
         return write_section_dxf(self, self.flange_quotes(), path,
                                  quote_clearance=quote_clearance)
 
-    def section(self) -> FlatGeometry:
-        """Solid section outline, as one closed loop (no centerline)."""
-        right, left, prims = self._offset_chains()
+    def section(self) -> list:
+        """The outline of the bent part at full thickness, one closed ring of topo
+        primitives (no centerline)."""
+        right, left, _ = self._offset_chains()
+        right, left = [_segment(e) for e in right], [_segment(e) for e in left]
+        return [*right, topo.primitives.LineSeg(start=right[-1].endpoints()[1], end=left[-1].endpoints()[1]),
+                *(s.reversed() for s in reversed(left)), topo.primitives.LineSeg(start=left[0].endpoints()[0], end=right[0].endpoints()[0])]
 
-        entities = [_edge_to_entity(e) for e in right]
-        entities.append(_cap(_edge_end(right[-1]), _edge_end(left[-1])))
-        entities += [_edge_to_entity(e) for e in left]
-        entities.append(_cap(_edge_start(left[0]), _edge_start(right[0])))
-
-        meta = {
+    @property
+    def meta(self) -> dict:
+        """The parameters, for the header of the drawing."""
+        return {
             "shape": self.shape,
             "centerline_segments": list(self.segments),
             "angles": list(self.angles),
@@ -392,7 +395,6 @@ class Section:
             "centerline_radius": round(self.centerline_radius, 6),
             "note": "inner radius = minimum bend radius; not used in the flat-length calculation",
         }
-        return FlatGeometry(entities=entities, label=self.name(), meta=meta)
 
 
 # --------------------------------------------------------------------------
@@ -413,16 +415,9 @@ def _edge_end(edge):
     return (c[0] + r * math.cos(ar), c[1] + r * math.sin(ar))
 
 
-def _cap(a, b):
-    return {"type": "line", "start": a, "end": b, "role": "outer"}
-
-
-def _edge_to_entity(edge):
+def _segment(edge):
     if edge[0] == "line":
-        return {"type": "line", "start": edge[1], "end": edge[2], "role": "outer"}
-    _, c, r, a0, a1, ccw = edge
-    return {
-        "type": "arc", "center": c, "radius": r,
-        "start_angle": a0 % 360.0, "end_angle": a1 % 360.0,
-        "ccw": ccw, "role": "outer",
-    }
+        return topo.primitives.LineSeg(start=edge[1], end=edge[2])
+    _, center, radius, a0, a1, ccw = edge
+    return topo.primitives.CircleSeg(center=center, radius=radius, start_angle=math.radians(a0),
+                     end_angle=math.radians(a1), ccw=ccw)

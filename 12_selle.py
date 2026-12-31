@@ -79,7 +79,7 @@ def main() -> None:
     sella_as_section = faceted_piece_as_section(sella_faceted, THICKNESS, "sella_R300_60_faceted")
     write_part_dxf(
         sella_faceted, OUTPUT_DIR / "12_sella_sfaccettata_with_section.dxf",
-        section_flat=sella_as_section.section(), quotes=sella_as_section.flange_quotes(),
+        section=sella_as_section.section(), quotes=sella_as_section.flange_quotes(),
         thickness=THICKNESS, include_header=True,
     )
 

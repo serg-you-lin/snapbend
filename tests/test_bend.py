@@ -2,6 +2,7 @@ import math
 import os
 import unittest
 
+from shapes import corners, outer
 from snapbend import (Bend, BentProfile, Calibration, develop_from_external_flanges,
                       estimate_k_factor, MATERIAL_K_FACTORS)
 
@@ -126,14 +127,13 @@ class TestBentProfileSingleBend(unittest.TestCase):
         self.assertAlmostEqual(self.flat.meta["total_length"], 50.0 + 80.0 - cd, places=6)
 
     def test_outer_rectangle_matches_total_length(self):
-        outer = self.flat.entities[0]
-        xs = [p[0] for p in outer["points"]]
+        xs = [x for x, _ in corners(outer(self.flat))]
         self.assertAlmostEqual(max(xs) - min(xs), self.flat.meta["total_length"], places=6)
 
     def test_one_bending_line_between_the_two_flanges(self):
-        bend_lines = [e for e in self.flat.entities if e.get("role") == "bending"]
+        bend_lines = self.flat.bending_lines
         self.assertEqual(len(bend_lines), 1)
-        x = bend_lines[0]["start"][0]
+        x = bend_lines[0].start[0]
         self.assertGreater(x, 0.0)
         self.assertLess(x, self.flat.meta["total_length"])
 
@@ -153,9 +153,9 @@ class TestBentProfileMultiBend(unittest.TestCase):
         expected_total = 50.0 + 80.0 + 50.0 - 2 * cd
 
         self.assertAlmostEqual(flat.meta["total_length"], expected_total, places=6)
-        bend_lines = [e for e in flat.entities if e.get("role") == "bending"]
+        bend_lines = flat.bending_lines
         self.assertEqual(len(bend_lines), 2)
-        positions = sorted(e["start"][0] for e in bend_lines)
+        positions = sorted(b.start[0] for b in bend_lines)
         self.assertLess(positions[0], positions[1])
 
 

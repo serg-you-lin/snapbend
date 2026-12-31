@@ -29,7 +29,7 @@ class TestPartFields(unittest.TestCase):
 
     def _json(self, **options):
         result = detect_flat(_piastra(), features="all")
-        return json.loads(topo.to_json(result, extra=part_fields(**options))), result
+        return json.loads(topo.to_json(result.result, extra=part_fields(**options))), result
 
     def test_i_campi_di_lamiera_nel_json_di_topo(self):
         data, _ = self._json(grade="S275JR", thickness_mm=3.0, quantity=4)
@@ -54,7 +54,7 @@ class TestPartFields(unittest.TestCase):
         import topo_dxf
         path = pathlib.Path(__file__).parent.parent / "data/flat/golden/b_l_same_rect_material_inside.dxf"
         result = detect_flat(topo_dxf.load_dxf(str(path)), features="all")
-        data = json.loads(topo.to_json(result, extra=part_fields()))
+        data = json.loads(topo.to_json(result.result, extra=part_fields()))
         cluster = data["clusters"][0]
         self.assertEqual((cluster["overlay"]["bending_lines"], cluster["bend_count"]), (3, 3))
 

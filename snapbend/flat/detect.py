@@ -11,7 +11,7 @@ from __future__ import annotations
 import dataclasses
 import math
 
-from typing import Optional
+from typing import List, Optional
 
 import topo
 from .roles import HOLE, COUNTERSINK, THREADED_HOLE, BEND, ENGRAVE, MARKING, INVALID, is_structural
@@ -24,6 +24,7 @@ from .model import (
     HOLE_TYPE_THREADED,
 )
 from .holes import is_threaded_hole
+from .sheet import FlatSheet
 from .thresholds import HOLE_DIAMETER_THRESHOLD
 from .topo_gaps import TOUCH, drop_clusters, near
 
@@ -313,7 +314,12 @@ def detect_flat(
     bending_tolerance: float = 1.0,
     engrave_tolerance: float = 1.0,
     min_inner_distance: Optional[float] = None,
-) -> topo.Result:
+    thickness:         Optional[float] = None,
+    material:          Optional[str] = None,
+    grade:             Optional[str] = None,
+    quantity:          int = 1,
+    calibration="default",
+) -> FlatSheet:
     """
     Legge un pezzo piano (file di taglio, sviluppo) dal `Document` di topo:
     `topo.heal(doc, is_structural=snapbend.flat.is_structural).faces()` e poi
@@ -321,9 +327,14 @@ def detect_flat(
     ingresso: il predicato strutturale di processo (un foro è un contorno di
     pezzo) lo passa lei, nessuno può dimenticarlo (MAP.md D78).
 
+    Returns a `FlatSheet`; topo's `Result` is its `.result`. A drawing says
+    neither `thickness`, `material`, `grade`, `quantity` nor the shop's
+    `calibration`: they are the caller's, here or later on the object. So is
+    how the bends are made: `FlatSheet.set_bends()`.
+
     `max_gap`, `label`, `source_file` sono le opzioni di
     `topo.heal` (stessi default). Se il documento non dà parti valide il
-    `Result` torna comunque, con `is_valid=False`, e le lane non girano.
+    foglio torna comunque, con `is_valid=False`, e le lane non girano.
 
     `detect_flat(doc)` nudo esegue solo la lane dei ruoli assegnati al load (`role_rules`) e la
     pulizia della topologia: i contorni circolari restano `inners`, nessun
@@ -352,13 +363,14 @@ def detect_flat(
     """
     result = topo.heal(_merge_engrave_copies(doc), max_gap=max_gap, label=label,
                        source_file=source_file, is_structural=is_structural).faces()
-    if not (result.is_valid and result.clusters):
-        return result
-    return _detect_in_result(
-        result, features,
-        max_drill_diameter=max_drill_diameter, bending_tolerance=bending_tolerance,
-        engrave_tolerance=engrave_tolerance, min_inner_distance=min_inner_distance,
-    )
+    if result.is_valid and result.clusters:
+        _detect_in_result(
+            result, features,
+            max_drill_diameter=max_drill_diameter, bending_tolerance=bending_tolerance,
+            engrave_tolerance=engrave_tolerance, min_inner_distance=min_inner_distance,
+        )
+    return FlatSheet(result=result, label=label, thickness=thickness, material=material,
+                     grade=grade, quantity=quantity, calibration=calibration)
 
 
 def _merge_engrave_copies(doc: topo.Document) -> topo.Document:
@@ -442,30 +454,31 @@ def _in_void(cluster: topo.Cluster, point) -> bool:
     return bool(depths) and max(depths) % 2 == 1
 
 
-def _count_bends(cluster: topo.Cluster, bending_lines: list) -> int:
+def bend_groups(cluster: topo.Cluster, bending_lines: list) -> List[list]:
     """
-    Colpi di piega (non tratti). Due tratti sulla stessa retta sono UNA piega
-    se fra loro non c'è materiale: si toccano, o li separa un vuoto (un foro,
-    MAP.md D53) o il fuori del pezzo (MAP.md D91): la pressa li fa in un colpo.
-    Se fra i due c'è materiale restano due pieghe (MAP.md D80).
+    The strokes of each press stroke. Two on the same straight line are ONE bend
+    if there is no material between them: they touch, or a void separates them (a
+    hole, MAP.md D53) or the outside of the part (MAP.md D91): the press does them
+    in one go. With material between them they are two (MAP.md D80).
     """
-    bends = 0
+    bends: List[list] = []
     for group in topo.geometry.group_collinear_lines(bending_lines, tolerance=_BENDING_GROUP_TOLERANCE):
         ax, ay = group[0].start
         bx, by = group[0].end
         norm = math.hypot(bx - ax, by - ay) or 1.0
         ux, uy = (bx - ax) / norm, (by - ay) / norm
         spans = sorted(
-            ((min(t0, t1), max(t0, t1)) for t0, t1 in
-             (((l.start[0] - ax) * ux + (l.start[1] - ay) * uy,
-               (l.end[0] - ax) * ux + (l.end[1] - ay) * uy) for l in group)))
-        bends += 1
+            ((*sorted(((l.start[0] - ax) * ux + (l.start[1] - ay) * uy,
+                       (l.end[0] - ax) * ux + (l.end[1] - ay) * uy)), l) for l in group),
+            key=lambda span: span[:2])
+        bends.append([spans[0][2]])
         reach = spans[0][1]
-        for lo, hi in spans[1:]:
-            if lo - reach > _BENDING_GROUP_TOLERANCE:
-                mid = (reach + lo) / 2
-                if not _in_void(cluster, (ax + ux * mid, ay + uy * mid)):
-                    bends += 1
+        for lo, hi, line in spans[1:]:
+            mid = (reach + lo) / 2
+            if (lo - reach > _BENDING_GROUP_TOLERANCE
+                    and not _in_void(cluster, (ax + ux * mid, ay + uy * mid))):
+                bends.append([])
+            bends[-1].append(line)
             reach = max(reach, hi)
     return bends
 
@@ -491,7 +504,7 @@ def describe_features(cluster: topo.Cluster) -> dict:
     from collections import Counter
     htypes = Counter(h.hole_type for h in holes)
 
-    bending_groups = _count_bends(cluster, bending_lines)
+    bending_groups = len(bend_groups(cluster, bending_lines))
 
     marking = cluster.features("marking_entities")
 

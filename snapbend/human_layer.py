@@ -5,7 +5,7 @@ Il layer umano (Fase 3, MAP.md D28/D30): un carpentiere dà le quote
 ESTERNO-ESTERNO del pezzo, come le leggerebbe su un disegno — non le quote
 a MEZZERIA che vuole `BentProfile`. Questo modulo è la SOLA API pubblica
 che fa la conversione da sola: prende quote esterne, converte, chiama il
-motore, ritorna un `FlatGeometry` — chi lo usa non deve mai vedere la
+motore, ritorna un `FlatSheet` — chi lo usa non deve mai vedere la
 mezzeria.
 
 Non sta né in model/ né in core/ né in rules/: incolla core (`BentProfile`)
@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import List, Optional, TYPE_CHECKING
 
 from .core.bend import Bend, BentProfile
-from .model.geometry import FlatGeometry
+from .flat.sheet import FlatSheet
 from .rules.deduction import external_flanges_to_centerline
 
 if TYPE_CHECKING:
@@ -38,10 +38,10 @@ def develop_from_external_flanges(
     thickness: float,
     width: float,
     calibration: Optional[object] = None,
-    material: str = "acciaio",
+    material: Optional[str] = None,
     orientation: str = "horizontal",
     label: str = "bent_profile",
-) -> FlatGeometry:
+) -> FlatSheet:
     """
     Come `BentProfile.develop()`, ma `external_flanges` sono quote
     ESTERNO-ESTERNO (l'apice virtuale delle facce esterne, come la quota
@@ -85,12 +85,12 @@ def export_part(
     (`section.to_bent_profile()`) — la vista in sezione non li usa.
     """
     flat = section.to_bent_profile(width, calibration=calibration).develop()
-    section_flat = section.section() if include_section else None
+    outline = section.section() if include_section else None
     quotes = section.flange_quotes() if include_section else None
 
     from .io.dxf import write_part_dxf
     return write_part_dxf(
         flat, path,
-        section_flat=section_flat, quotes=quotes, thickness=section.thickness,
+        section=outline, quotes=quotes, thickness=section.thickness,
         include_header=include_header, margin=margin,
     )

@@ -1,7 +1,15 @@
 import math
 import unittest
 
+import topo
+
+from shapes import kinds, outer
 from snapbend import Cone
+
+
+def outer_arc(flat):
+    """The arc at the outer radius."""
+    return max((s for s in outer(flat) if isinstance(s, topo.primitives.CircleSeg)), key=lambda s: s.radius)
 
 
 class TestConeMath(unittest.TestCase):
@@ -47,7 +55,7 @@ class TestConeMath(unittest.TestCase):
                   thickness=2, split=2, faceted=True, n_facets=8)
         base, con = Cone(**kw).develop(), Cone(seam_overlap=10, **kw).develop()
         self.assertEqual(len(con.bends), len(base.bends))
-        self.assertGreater(len(con.reference_entities), 0)
+        self.assertGreater(len(con.reference), 0)
 
     def test_margin_e_overlap_insieme_sollevano(self):
         with self.assertRaises(ValueError):
@@ -61,7 +69,7 @@ class TestConeMath(unittest.TestCase):
         nominale = Cone(**kw).develop().meta
         flat = Cone(top_trim=30, bottom_trim=60, **kw).develop()
         scala = nominale["slant_height"] / 300
-        raggi = sorted(e["radius"] for e in flat.entities if e["type"] == "arc")
+        raggi = sorted(s.radius for s in outer(flat) if isinstance(s, topo.primitives.CircleSeg))
         self.assertAlmostEqual(raggi[0], nominale["inner_radius"] + 30 * scala, places=9)
         self.assertAlmostEqual(raggi[1], nominale["outer_radius"] - 60 * scala, places=9)
         self.assertEqual(flat.meta["sector_angle_deg"], nominale["sector_angle_deg"])
@@ -72,7 +80,7 @@ class TestConeMath(unittest.TestCase):
         nominale = Cone(**kw).develop().meta
         flat = Cone(top_trim=60, **kw).develop()
         scala = nominale["slant_height"] / 300
-        raggi = sorted(e["radius"] for e in flat.entities if e["type"] == "arc")
+        raggi = sorted(s.radius for s in outer(flat) if isinstance(s, topo.primitives.CircleSeg))
         self.assertAlmostEqual(raggi[1], nominale["outer_radius"] - 60 * scala, places=9)
         self.assertAlmostEqual(raggi[0], nominale["inner_radius"], places=9)
 
@@ -81,7 +89,7 @@ class TestConeMath(unittest.TestCase):
                   thickness=2, split=2, faceted=True, n_facets=8)
         flat = Cone(top_trim=30, bottom_trim=60, **kw).develop()
         self.assertEqual(len(flat.bends), 3)
-        self.assertGreater(len(flat.reference_entities), 0)
+        self.assertGreater(len(flat.reference), 0)
 
     def test_trim_che_mangia_tutta_l_altezza_solleva(self):
         with self.assertRaises(ValueError):
@@ -107,9 +115,9 @@ class TestConeMath(unittest.TestCase):
 
     def test_entities_form_a_closed_loop(self):
         flat = Cone(top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2).develop()
-        self.assertEqual(len(flat.entities), 4)
-        kinds = [e["type"] for e in flat.entities]
-        self.assertEqual(kinds, ["arc", "line", "arc", "line"])
+        self.assertEqual(len(outer(flat)), 4)
+        # a ring: where it starts means nothing
+        self.assertIn(kinds(outer(flat)), (["CircleSeg", "LineSeg"] * 2, ["LineSeg", "CircleSeg"] * 2))
 
     def test_equal_diameters_raises(self):
         with self.assertRaises(ValueError):
@@ -129,7 +137,7 @@ class TestConeMath(unittest.TestCase):
         # coincide più con quello canonico -angle/2.
         flat = Cone(top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2).develop()
         angle = flat.meta["sector_angle_deg"]
-        self.assertNotAlmostEqual(flat.entities[0]["start_angle"], -angle / 2.0)
+        self.assertNotAlmostEqual(math.degrees(outer_arc(flat).start_angle), -angle / 2.0)
 
     def test_horizontal_orientation_is_canonical_no_transform(self):
         flat = Cone(
@@ -137,9 +145,9 @@ class TestConeMath(unittest.TestCase):
             orientation="horizontal",
         ).develop()
         angle = flat.meta["sector_angle_deg"]
-        outer_arc = flat.entities[0]
-        self.assertAlmostEqual(outer_arc["center"][0], 0.0)
-        self.assertAlmostEqual(outer_arc["start_angle"], -angle / 2.0)
+        arc = outer_arc(flat)
+        self.assertAlmostEqual(arc.center[0], 0.0)
+        self.assertAlmostEqual(math.degrees(arc.start_angle), -angle / 2.0)
 
     def test_invalid_orientation_raises(self):
         with self.assertRaises(ValueError):
@@ -159,16 +167,16 @@ class TestConeMath(unittest.TestCase):
         flat = Cone(
             top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2, seam_margin=10,
         ).develop()
-        self.assertEqual(len(flat.reference_entities), 4)
+        self.assertEqual(len(flat.reference), 4)
         self.assertEqual(
-            [e["type"] for e in flat.reference_entities], ["arc", "line", "arc", "line"]
+            kinds(flat.reference), ["CircleSeg", "LineSeg"] * 2
         )
-        self.assertAlmostEqual(flat.reference_entities[0]["radius"], flat.meta["outer_radius"], places=6)
-        self.assertAlmostEqual(flat.reference_entities[2]["radius"], flat.meta["inner_radius"], places=6)
+        self.assertAlmostEqual(flat.reference[0].radius, flat.meta["outer_radius"], places=6)
+        self.assertAlmostEqual(flat.reference[2].radius, flat.meta["inner_radius"], places=6)
 
     def test_no_margin_means_no_reference_lines(self):
         flat = Cone(top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2).develop()
-        self.assertEqual(flat.reference_entities, [])
+        self.assertEqual(flat.reference, [])
 
 
 class TestConeFaceted(unittest.TestCase):
@@ -187,11 +195,11 @@ class TestConeFaceted(unittest.TestCase):
             top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2,
             faceted=True, n_facets=8, orientation="horizontal",
         ).develop()
-        bend_lines = [e for e in flat.entities if e.get("role") == "bending"]
+        bend_lines = flat.bending_lines
         self.assertEqual(len(bend_lines), 7)
         expected_length = flat.meta["slant_height"] - 2 * _BEND_LINE_INSET
         for line in bend_lines:
-            (x1, y1), (x2, y2) = line["start"], line["end"]
+            (x1, y1), (x2, y2) = line.start, line.end
             length = math.hypot(x2 - x1, y2 - y1)
             self.assertAlmostEqual(length, expected_length, places=6)
 
@@ -267,11 +275,11 @@ class TestConeFaceted(unittest.TestCase):
             top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2,
             faceted=True, n_facets=8, seam_margin=10, orientation="horizontal",
         ).develop()
-        bend_lines = [e for e in flat.entities if e.get("role") == "bending"]
+        bend_lines = flat.bending_lines
         self.assertEqual(len(bend_lines), 7)
         expected_length = flat.meta["slant_height"] - 2 * _BEND_LINE_INSET
         for line in bend_lines:
-            (x1, y1), (x2, y2) = line["start"], line["end"]
+            (x1, y1), (x2, y2) = line.start, line.end
             self.assertAlmostEqual(math.hypot(x2 - x1, y2 - y1), expected_length, places=6)
 
     def test_smooth_is_still_the_default(self):
@@ -335,7 +343,7 @@ class TestConeSplit(unittest.TestCase):
             top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2,
             faceted=True, n_facets=8, split=2, seam_margin=2,
         ).develop()
-        self.assertEqual(len(with_margin.entities), len(no_margin.entities))
+        self.assertEqual(len(outer(with_margin)), len(outer(no_margin)))
 
     def test_split_not_on_a_facet_boundary_raises(self):
         with self.assertRaises(ValueError):

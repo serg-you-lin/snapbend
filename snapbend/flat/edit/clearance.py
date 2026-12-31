@@ -18,6 +18,7 @@ from typing import Dict, List, Set, Tuple
 
 import topo
 
+from ..sheet import FlatSheet
 from .common import check_positive, replace_contours
 
 _MARGIN = 1e-3     # mm past the minimum: the minimum slides while it is widened
@@ -245,7 +246,7 @@ def _widen_cluster(result: topo.Result, cluster, min_gap: float) -> None:
             ))
 
 
-def widen_gaps(result: topo.Result, min_gap: float) -> topo.Result:
+def widen_gaps(flat: FlatSheet, min_gap: float) -> FlatSheet:
     """
     The gaps between the cuts of a part brought to at least `min_gap` mm by
     deforming its free-form curves (MAP.md D92, D110): curve against outer,
@@ -267,10 +268,11 @@ def widen_gaps(result: topo.Result, min_gap: float) -> topo.Result:
     Tips (two sides converging to 0 with no minimum) are not minima for topo
     and are not looked at.
 
-    Mutates `result` in place (`cluster.inners`) and returns it. Raises
+    Mutates `flat` in place (`cluster.inners`) and returns it. Raises
     `ValueError` if `min_gap` is not a finite number > 0.
     """
+    result = flat.result
     check_positive("widen_gaps", "min_gap", min_gap)
     for cluster in result.clusters:
         _widen_cluster(result, cluster, float(min_gap))
-    return result
+    return flat

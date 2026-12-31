@@ -21,7 +21,10 @@ Usage:
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
+
+import topo
 
 from snapbend.model.section import Section
 
@@ -38,14 +41,16 @@ THICKNESSES = [1.0, 3.0, 10.0]
 OUT = Path("output/sections")
 
 
-def _round(entities):
-    def r(v):
-        if isinstance(v, (list, tuple)):
-            return [r(x) for x in v]
-        if isinstance(v, float):
-            return round(v, 4)
-        return v
-    return [{k: r(val) for k, val in e.items()} for e in entities]
+def _entities(segments):
+    """The outline as the dicts `topo.load_geometry` reads."""
+    def xy(p):
+        return [round(p[0], 4), round(p[1], 4)]
+    return [{"type": "line", "start": xy(s.start), "end": xy(s.end)}
+            if isinstance(s, topo.primitives.LineSeg) else
+            {"type": "arc", "center": xy(s.center), "radius": round(s.radius, 4),
+             "start_angle": round(math.degrees(s.start_angle), 4),
+             "end_angle": round(math.degrees(s.end_angle), 4), "ccw": s.ccw}
+            for s in segments]
 
 
 def main() -> None:
@@ -55,20 +60,20 @@ def main() -> None:
         for thickness in THICKNESSES:
             s = Section.default(shape, segments, angles, thickness)
             try:
-                flat = s.section()
+                outline = s.section()
             except ValueError as exc:
                 print(f"  skip {s.name()}: {exc}")
                 skipped += 1
                 continue
 
-            payload = {**flat.meta, "name": s.name(),
-                       "entities": _round(flat.entities)}
+            payload = {**s.meta, "name": s.name(),
+                       "entities": _entities(outline)}
             (OUT / f"{s.name()}.json").write_text(
                 json.dumps(payload, indent=2, ensure_ascii=False),
                 encoding="utf-8",
             )
             try:
-                flat.to_dxf(str(OUT / f"{s.name()}.dxf"), annotate=False)
+                s.to_dxf(str(OUT / f"{s.name()}.dxf"), annotate=False)
             except Exception as exc:  # topo missing, or heal failed
                 print(f"  {s.name()}: JSON ok, DXF no ({exc})")
 

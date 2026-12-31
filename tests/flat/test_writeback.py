@@ -24,7 +24,7 @@ def _pipeline(name, *, detect=False, name_roles=None):
     doc = topo_dxf.load_dxf(EXAMPLES_DIR / name, role_rules=topo.name_rules(name_roles or {}))
     if detect:
         result = detect_flat(doc, features="all")
-    doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
+    doc_out = topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)
     return result, doc_out.modelspace()
 
 

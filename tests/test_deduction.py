@@ -175,8 +175,8 @@ class TestCalibrazioni(unittest.TestCase):
         self.assertEqual(b.deduction, 0.0)
         self.assertEqual(b.rule, "inside_sum")
         # linea di piega allo spigolo interno: 142 dal bordo
-        bend_lines = [e for e in flat.entities if e.get("role") == "bending"]
-        self.assertAlmostEqual(bend_lines[0]["start"][0], 142.0, places=9)
+        bend_lines = flat.bending_lines
+        self.assertAlmostEqual(bend_lines[0].start[0], 142.0, places=9)
 
 
 class TestExternalToCenterlineFlange(unittest.TestCase):

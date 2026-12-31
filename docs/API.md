@@ -1,32 +1,71 @@
 # API — una scheda per ogni nome pubblico di `snapbend`
 
-Copre ogni nome in `snapbend.__all__` (26 nomi), più `snapbend.flat` in
-fondo (richiede topo, non è in `__all__`). Non ripete il *perché*
+Copre ogni nome in `snapbend.__all__`, più `snapbend.flat` in fondo. Non ripete il *perché*
 (quello è `MAP.md`) né il flusso generale (quello è
 `docs/ARCHITECTURE.md`) — qui solo: cosa prende, cosa ritorna, cosa
 solleva, un esempio copiabile.
 
 Organizzato per layer (stesso ordine di `docs/ARCHITECTURE.md`):
 generatori (`core`) → calibrazione/accorciamento (`rules`) → lettura di
-un disegno (`rules`) → modello a quote umane (`model`) → dati grezzi
-dello sviluppo (`model`) → pipeline di comodo (`human_layer`).
+un disegno (`rules`) → modello a quote umane (`model`) → pipeline di comodo (`human_layer`).
 
 ---
 
 ## Generatori — `snapbend.core`
 
-### `Sheet`, `FlatSheet`
+### `Sheet`
 
 ```python
-FlatSheet(*, outline: list[Point], thickness: float, material="acciaio", grade=None,
-          quantity=1, calibration="default", label="flat_sheet")
+Sheet(*, thickness=None, material=None, grade=None, quantity=1, calibration="default", label="")
 ```
 
-`Sheet` is the abstract base of every generator (MAP.md D104): thickness,
-material, grade, quantity, calibration, label, and `develop()`. All generators
-take arguments by name only. `FlatSheet` is a sheet with no bends: `outline`
-gives its corners in order. `.develop()` **mutates** nothing; **raises**
-`ValueError` on a thickness ≤ 0 or an outline with no area.
+What is known of a sheet, and only by whoever calls: `None` is "nobody said",
+and an operation that needs the value raises `ValueError` instead of guessing it
+(MAP.md D119). The base of every recipe (`Cone`, `Cylinder`, `BentProfile`,
+`BentPanel`) and of `FlatSheet`. All take arguments by name only.
+
+### `FlatSheet`
+
+The flat piece, the one object of the library: `develop()` gives it from a
+recipe, `snapbend.flat.detect_flat()` from a drawing, and every operation of
+`snapbend.flat` takes it, changes it and returns it.
+
+```python
+FlatSheet.from_outline(outline: list[Point], **sheet) -> FlatSheet     # a sheet with no bends
+```
+
+| field | |
+|---|---|
+| the fields of `Sheet` | as said by the caller; a drawing says none of them |
+| `result` | the geometry, a `topo.Result`; `clusters`, `loose`, `texts`, `is_valid`, `errors`, `warnings` are read straight from it. topo's own functions (`topo.split`, `topo_dxf.to_dxf`) take `flat.result` |
+| `bending_lines` | the bend lines of every cluster; `BendingLine.bend` is what is known of that bend, or `None` |
+| `bends` | `list[BendResult]`, one per stroke of the press; empty on a drawing until `set_bends()` |
+| `flanges`, `sides` | `FlatFlange` of a `BentProfile`, `FlatSide` of a `BentPanel`; empty otherwise |
+| `meta` | the numbers of the recipe (developed length, sector angle, ...) |
+| `reference` | topo primitives drawn for reference, never cut: the sheet before the seam margin |
+
+- **`.set_bends(angle, *, radius=None, k_factor=None, cava=None, lines=None) -> FlatSheet`**:
+  how the bends of a drawing are made, all of them or those in `lines`. **Mutates** the
+  object. **Raises** `ValueError` if `angle` is not between 0 and 180.
+- **`.to_dxf(path, annotate=True, show_margin_reference=False)`**: with
+  `annotate` a block of text with what is known of the sheet, `meta` and the
+  bends; nothing is written of what nobody said.
+- **`.to_json(path, grade=None, quantity=None, extra=None)`**: the JSON of the
+  piece, `"generator": "snapbend"` in its header (D109): area, perimeters, bbox,
+  `bend_count` and the fields of `part_fields`. Thickness and grade are "N/D" if not
+  known; `grade` and `quantity` given here win. `quantity` is whole parts, written
+  times `meta["split"]` (D83).
+
+```python
+from snapbend import Bend, develop_from_external_flanges
+from snapbend.flat import add_hole, chamfer_corners, detect_flat
+
+flat = develop_from_external_flanges([50, 80], [Bend(angle=90)], thickness=2, width=200)
+# or: flat = detect_flat(topo_dxf.load_dxf("part.dxf"), "all", thickness=2).set_bends(90)
+add_hole(flat, (25, 60), 9)
+chamfer_corners(flat, 10, corners=[(0, 0), (0, 200)])
+flat.to_dxf("bracket.dxf")
+```
 
 ### `BentPanel`, `PanelSide`
 
@@ -52,11 +91,10 @@ there is no wall. Bends at 90° only. `options`: `gap`, `short_margin`,
 | `PanelSide.covers` | the wall runs over the thickness of its two neighbours |
 | `PanelSide.lip` | `"mitre"` \| `"short"` (stops before the other lip) \| `"full"` |
 
-- **`.develop() -> FlatGeometry`**, with `bends`, `sides: list[FlatSide]` and
-  `warnings: list[str]`. The coordinates are those of the base.
+- **`.develop() -> FlatSheet`**, with `bends` and `sides: list[FlatSide]`. The coordinates are those of the base.
   `flat.sides[i].point(x=, distance=, flange=0, measured_from="start")` carries a
   point of a wall or lip onto the flat, e.g. for `add_hole`.
-- **Mutates** nothing. **Warns** (`UserWarning`, `flat.warnings`, notes of the DXF)
+- **Mutates** nothing. **Warns** (`folded-overlap` in `flat.warnings`, notes of the DXF)
   when walls or lips overlap once folded. **Raises** `ValueError` on: no wall at
   all, a base not convex, a bend not at 90°, two walls that both cover, a relief
   too small to free the walls or as high as one, a lip too deep, `inside_sum`.
@@ -80,9 +118,7 @@ The corner relief of a `BentPanel`, on the crossing of two bend lines. A size le
 at `None` is computed from the bend. `Relief` is abstract: a new shape defines
 `contains`, `_exit` and `_border`. **Raises** `ValueError` on a size ≤ 0.
 
-The oblong one is a true parabola (D112): an entity `{"type": "parabola", "vertex",
-"focus", "start_param", "end_param"}` in `FlatGeometry.entities`, a `ParabolaSeg` in
-the `Result`. DXF has no parabola: there it is a `SPLINE` of degree 2 with 3
+The oblong one is a true parabola (D112): a `ParabolaSeg` in the outer. DXF has no parabola: there it is a `SPLINE` of degree 2 with 3
 control points, the same curve.
 
 ### `Cone`
@@ -101,7 +137,7 @@ Cone(
     faceted: bool = False, n_facets: int = 8,
     facet_bend_radius: float | None = None,  # esplicito -> batte la calibration
     facet_k_factor: float | None = None,     # esplicito -> batte la calibration, non un misurato (D97)
-    material: str = "acciaio",
+    material: str | None = None,
     grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
     quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     calibration: "Calibration | str" = "default",   # MAP.md D45
@@ -120,7 +156,7 @@ uguali saldati (`split=2` = due metà). A differenza di `Cylinder`, qui
 "pieno" non è 360 ma un valore fissato dalla geometria del cono
 (`meta["full_angle_deg"]`).
 
-- **`.develop() -> FlatGeometry`** — calcola e ritorna lo sviluppo, con
+- **`.develop() -> FlatSheet`** — calcola e ritorna lo sviluppo, con
   `flat.bends: list[BendResult]` popolato se `faceted=True` (una per
   giunto, `n_facets - 1`, tutte identiche per un poligono regolare —
   `bend_allowance` valorizzato, `deduction`/`setback` a 0: qui si
@@ -138,7 +174,7 @@ uguali saldati (`split=2` = due metà). A differenza di `Cylinder`, qui
 ```python
 from snapbend import Cone
 flat = Cone(top_outer_diameter=1600, bottom_outer_diameter=1016, height=1000, thickness=5).develop()
-flat.to_dxf("cone.dxf")   # richiede topo installato a fianco
+flat.to_dxf("cone.dxf")
 ```
 
 ### `Cylinder`
@@ -156,7 +192,7 @@ Cylinder(
     faceted: bool = False, n_facets: int = 8,
     facet_bend_radius: float | None = None,  # esplicito -> batte la calibration
     facet_k_factor: float | None = None,     # esplicito -> batte la calibration, non un misurato (D97)
-    material: str = "acciaio",
+    material: str | None = None,
     grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
     quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     calibration: "Calibration | str" = "default",   # MAP.md D45
@@ -171,7 +207,7 @@ supportato da MAP.md D46 — una metà da saldare, `split=2`). Sfaccettato:
 raggio e K dalla `calibration` dell'officina (MAP.md D45), stesso
 principio di `Cone`.
 
-- **`.develop() -> FlatGeometry`**, con `flat.bends` popolato se
+- **`.develop() -> FlatSheet`**, con `flat.bends` popolato se
   `faceted=True` (vedi `Cone`). **Mutates**: niente. **Raises**:
   `ValueError` — stessa famiglia di `Cone` più `sector_angle` fuori
   `(0, 360]`, o `sector_angle != 360` con `faceted=True`.
@@ -188,7 +224,7 @@ sella = Cylinder(outer_diameter=603, height=400, thickness=3, sector_angle=60).d
 sottili che si accavallano — MAP.md D84) sono lo stesso numero in verso
 opposto, **mai insieme** (`ValueError`): `seam_margin` accorcia il foglio dai due
 bordi della cucitura (metà per lato), `seam_overlap` lo allunga. Con `seam_overlap` il
-contorno nominale resta in `reference_entities`.
+contorno nominale resta in `reference`.
 
 `top_trim`/`bottom_trim` (MAP.md D85): mm **tolti dall'altezza** all'estremità
 alta e bassa, per esempio una flangia che va in appoggio. Solo accorciamento:
@@ -197,7 +233,7 @@ negativo, o `top_trim + bottom_trim ≥ height`, solleva `ValueError`. Nel
 lato di `top_*_diameter`, e il valore è sull'altezza **assiale** (lo sviluppo
 lo converte sulla generatrice): l'estremità col diametro maggiore sposta
 `r_outer`, quella minore `r_inner`. L'angolo del settore non cambia. Il
-contorno nominale resta in `reference_entities`. Non è `seam_margin`: quello
+contorno nominale resta in `reference`. Non è `seam_margin`: quello
 lavora sulla cucitura (i bordi laterali), questo sull'altezza.
 
 ### `Bend`
@@ -259,7 +295,7 @@ BentProfile(
     bends: list[Bend],                # len(bends) == len(flanges) - 1
     thickness: float,
     width: float,
-    material: str = "acciaio",
+    material: str | None = None,
     grade: str | None = None,                # grado per il JSON, es. "S275JR" (MAP.md D96)
     quantity: int = 1,                       # pezzi interi ordinati (MAP.md D96)
     orientation: str = "horizontal",  # "horizontal" | "vertical"
@@ -272,7 +308,7 @@ Il motore: N flange a mezzeria unite da N-1 pieghe. `calibration`
 decide l'accorciamento di ogni piega dalla cava (MAP.md D33) —
 `"default"` funziona senza configurare niente.
 
-- **`.develop() -> FlatGeometry`** — con `flat.bends: list[BendResult]`
+- **`.develop() -> FlatSheet`** — con `flat.bends: list[BendResult]`
   (una per piega) e `flat.flanges: list[FlatFlange]` (una per flangia)
   popolati. **Mutates**: niente. **Raises**:
   `ValueError` — meno di 2 flange, `len(bends) != len(flanges)-1`, una
@@ -438,13 +474,13 @@ assert not problemi, problemi
 
 ---
 
-## Leggere un disegno — `snapbend.rules.read_section`
+## Leggere una sezione — `snapbend.drawing.read_section`
 
 ### `read_section`
 
 ```python
 read_section(
-    entities: list[dict],                          # stesso schema di FlatGeometry.entities
+    segments: list,                                # topo primitives, in any order
     table: SheetThicknessTable | None = None,       # None -> sheet_thicknesses.json
     join_tol: float = 1e-4,
 ) -> SectionReading
@@ -452,14 +488,14 @@ read_section(
 
 Legge un contorno (linee/archi/cerchi) e decide se è lamiera piegata —
 l'inverso di `Section`: da un contorno a spessore/segmenti/angoli
-invece che il contrario. Zero dipendenze da topo (MAP.md D43/D44 —
-provata e ritrattata un'integrazione nativa con topo). Non solleva
+invece che il contrario. Si passa `cluster.outer.segments` di topo così com'è
+(MAP.md D119). Non solleva
 mai: un contorno non riconosciuto torna con `is_sheet_metal=False` e/o
 `notes` che spiega perché, mai un'eccezione.
 
 ```python
 from snapbend import read_section
-reading = read_section(my_entities)
+reading = read_section(cluster.outer.segments)
 if reading.is_sheet_metal and reading.centerline_segments:
     # profilo a flange dritte -> BentProfile
     ...
@@ -500,8 +536,9 @@ ESTERNO-ESTERNO (come le dà un carpentiere) e converte da sola.
 | `.to_bent_profile(width, calibration=None, cava=None) -> BentProfile` | il motore sotto, cieco al verso |
 | `.flange_faces() -> list[FlangeFace]` | per ogni flangia, la faccia esterna se coerente |
 | `.flange_quotes() -> list[FlangeQuote]` | la quota da disegnare per ogni flangia |
-| `.section() -> FlatGeometry` | il contorno pieno del pezzo piegato, un loop chiuso |
-| `.to_dxf(path, quote_clearance=8.0)` | scrive la vista in sezione quotata su file (richiede topo) |
+| `.section() -> list` | il contorno pieno del pezzo piegato: primitive topo, un anello chiuso |
+| `.meta` (property) | i parametri, per l'intestazione del disegno |
+| `.to_dxf(path, quote_clearance=8.0)` | scrive la vista in sezione quotata su file |
 
 `.section()`/`._centerline_primitives()` sollevano `ValueError` se una
 flangia è troppo corta per il raggio/angolo delle pieghe adiacenti
@@ -518,98 +555,6 @@ sec.to_dxf("sezione_L.dxf")
 
 ---
 
-## Dati grezzi dello sviluppo — `snapbend.model.geometry`
-
-### `FlatGeometry`
-
-```python
-FlatGeometry(
-    entities: list[dict], label: str = "", meta: dict = {},
-    reference_entities: list[dict] = [], bends: list["BendResult"] = [],
-    flanges: list["FlatFlange"] = [], cutouts: list[list[dict]] = [],
-)
-```
-
-Il contratto neutro fra `snapbend` e chiunque a valle — output di ogni
-`.develop()`/`.section()`. `entities` è nello stesso schema di
-`topo.load_geometry()`, zero import di topo in questo modulo.
-
-| metodo | ritorna | richiede |
-|---|---|---|
-| `.to_topo_result()` | `Result` di topo | topo installato |
-| `.to_dxf(path, annotate=True, show_margin_reference=False)` | scrive un file DXF (con `annotate=True`, il blocco note include anche `.bends`, MAP.md D47) | topo installato |
-| `.to_json(path, grade=None, quantity=None, extra=None)` | scrive il JSON del pezzo, con `"generator": "snapbend"` in testata (D109), dallo stesso `Result` in memoria di `to_dxf` (MAP.md D82): area, perimetri, bbox, `bend_count`, più i campi di `part_fields`. Spessore da `.meta` (N/D se 0); `grade` è il grado (es. "S275JR"; nel JSON il campo `grade`), se non dato `meta["grade"]` del generatore, poi N/D. `quantity` = pezzi interi, se non dato `meta["quantity"]`, poi 1; nel JSON × `meta["split"]` (D83, D96) | topo installato |
-
-**Raises**: `ImportError` da entrambi i metodi se topo non è
-installato (messaggio esplicito, `pip install "g-topo[dxf]>=1.2"`).
-
-**Holes and inner contours of the caller** (MAP.md D101; no topo needed):
-
-- **`.add_hole(center, diameter) -> FlatGeometry`** — a round hole, role
-  `hole` at any diameter. **Raises** `ValueError` if `diameter` is not a
-  positive finite number or `center` is not finite.
-- **`.add_inner(entities) -> FlatGeometry`** — one closed contour, role
-  `inner`, in the schema of `entities` (`line`, `arc`, `circle`, `polygon`,
-  `spline`, `ellipse`); the dicts are copied. A circle given here stays an
-  inner contour.
-  **Raises** `ValueError` if the list is empty.
-
-Both take the coordinates of `entities` (with `orientation="vertical"` the
-development runs along Y), **mutate** the object (`entities` and `cutouts`)
-and return it, so the calls can be chained.
-
-They are applied, and the position checked, on export (by
-`snapbend.flat.add_hole` / `add_inner`, the functions for a part read from a
-file), by `to_topo_result()`, `to_dxf()` and
-`to_json()`: **`ValueError`**, naming the index in `cutouts`, if a contour is
-not one closed contour, is not wholly inside the part, or touches the edge or
-another cutout. A hole on a bend line is accepted: the caller decides.
-Entities appended to `entities` by hand are not checked.
-
-```python
-flat = develop_from_external_flanges([50, 80], [Bend(angle=90)], thickness=2, width=200)
-u = flat.flanges[1].position(30)      # 30 from the outer face of flange 0
-flat.add_hole((u, 60), 9).add_hole((u, 140), 9)
-flat.to_dxf("bracket.dxf")
-```
-
-**Corners of the outer** (MAP.md D102; no topo needed):
-
-- **`.chamfer_corners(size, corners=None) -> FlatGeometry`** — a chamfer,
-  `size` mm along each of the two sides.
-- **`.round_corners(radius, corners=None) -> FlatGeometry`** — an arc of
-  `radius` tangent to the two sides.
-
-`corners` are points in the coordinates of `entities` (within 0.01 mm);
-`None` is every corner, and only on an outer still as generated. Both
-**mutate** the object and return it. On a bent part they write in `meta`
-`net_width_first` and `net_width_last`: the straight edge left at the free edge
-of the first and of the last flange; `width` stays the full one.
-
-**Raises** `ValueError`, leaving the object as it was: `size` not positive and
-finite; a point that is not a corner between two straight sides (a smooth
-cone has an arc at every corner); a cut longer than what is left of a side, or
-that reaches a bend line.
-
-```python
-flat.chamfer_corners(10)                                   # all four
-end = flat.meta["total_length"]
-other.chamfer_corners(10, corners=[(0, 0), (0, 200)])      # first flange
-other.round_corners(30, corners=[(end, 0), (end, 200)])    # last flange
-```
-
-### `polar_point`
-
-```python
-polar_point(radius: float, angle_deg: float,
-            origin: tuple[float, float] = (0.0, 0.0)) -> tuple[float, float]
-```
-
-Punto a coordinate polari (angolo in gradi). Pura aritmetica, nessuna
-eccezione propria.
-
----
-
 ## Pipeline di comodo — `snapbend.human_layer`
 
 ### `develop_from_external_flanges`
@@ -619,10 +564,10 @@ develop_from_external_flanges(
     external_flanges: list[float], bends: list[Bend],
     thickness: float, width: float,
     calibration: object | None = None,   # None -> "default"
-    material: str = "acciaio",
+    material: str | None = None,
     orientation: str = "horizontal",
     label: str = "bent_profile",
-) -> FlatGeometry
+) -> FlatSheet
 ```
 
 Come `BentProfile(...).develop()`, ma `external_flanges` sono quote
@@ -653,8 +598,7 @@ Esporta un pezzo su un unico file DXF a livelli impilati in verticale:
 taglio (sempre) + vista in sezione quotata (`include_section=True`) +
 header con i valori di `meta` **e gli angoli di piega** (`flat.bends`,
 una riga sola se sono tutti uguali — MAP.md D47) se `include_header=True`.
-**Mutates**: scrive `path` su disco. **Raises**: richiede topo
-installato (via `io.dxf.write_part_dxf`); propaga le eccezioni di
+**Mutates**: scrive `path` su disco. **Raises**: propaga le eccezioni di
 `section.to_bent_profile(width, calibration).develop()`.
 
 ```python
@@ -795,10 +739,11 @@ flangia — succede sull'anima di una Z/omega (MAP.md D1), mai su L/U.
 
 ---
 
-## Lettura di un pezzo piano — `snapbend.flat` (richiede topo)
+## Pezzo piano: lettura e modifiche — `snapbend.flat`
 
-Arrivato da topo (topo MAP.md D88/D90, qui D51). Lavora sopra un
-`topo.Result` (da `topo.heal(...).faces()`) e scrive su `cluster.overlay` (l'overlay di topo).
+Arrivato da topo (topo MAP.md D88/D90, qui D51). Lavora sopra
+`topo.heal(...).faces()` e scrive su `cluster.overlay` (l'overlay di topo). Le
+modifiche valgono allo stesso modo su un pezzo letto e su uno generato (D119).
 Presuppone un pezzo piano visto dalla faccia (file di taglio, sviluppo): mai
 sull'output di `topo.heal(...).outlines()`.
 
@@ -806,7 +751,8 @@ sull'output di `topo.heal(...).outlines()`.
 snapbend.flat.detect_flat(doc, features=None, *, max_gap=None,
                           label="", source_file="", max_drill_diameter=32.1,
                           bending_tolerance=1.0, engrave_tolerance=1.0,
-                          min_inner_distance=None) -> Result
+                          min_inner_distance=None, thickness=None, material=None,
+                          grade=None, quantity=1, calibration="default") -> FlatSheet
 snapbend.flat.describe_features(cluster) -> dict
 snapbend.flat.part_fields(*, grade="N/D", thickness_mm="N/D", quantity=1, extra=None) -> Callable
 ```
@@ -819,7 +765,8 @@ the lines that touch a part change its contour and its area.
 - **`detect_flat`** — l'unico ingresso (D78). Prende il `topo.Document`, fa
   `topo.heal(doc, is_structural=snapbend.flat.is_structural).faces()` e poi le
   lane. `max_gap`, `label`, `source_file` sono le opzioni di
-  `topo.heal`. Se il documento non dà parti valide torna il `Result` con
+  `topo.heal`. `thickness`, `material`, `grade`, `quantity`,
+  `calibration` sono quelli di `Sheet`: un disegno non li dice, chi li sa li passa. Se il documento non dà parti valide torna il `FlatSheet` con
   `is_valid=False` e le lane non girano. Nudo: solo i ruoli assegnati al load
   (`role_rules` di topo). `features` (`"holes"`, `"bending"`, `"engrave"`, `"all"`):
   - fori: contorno interno circolare Ø < `max_drill_diameter` → `Hole`
@@ -851,7 +798,7 @@ the lines that touch a part change its contour and its area.
     the part does not change), with a warning that says where. At every call.
   - **un'isola è un pezzo** (D88): un inner senza ruolo a profondità pari
     (materiale dentro un foro) diventa l'outer di un cluster nuovo, in fondo a
-    `result.clusters`, con i suoi discendenti come inner (profondità ricontata)
+    `flat.clusters`, con i suoi discendenti come inner (profondità ricontata)
     e le curve sciolte che stanno tutte dentro di lui (`cluster_ref`). Resta
     dov'è il fondo di una svasatura: cerchio concentrico al foro padre con
     Ø < `max_drill_diameter`. Un'entità etichettata va al cluster più interno
@@ -862,17 +809,17 @@ the lines that touch a part change its contour and its area.
     un `Invalid(reason="inner-too-close", distance=...)` in
     `cluster.overlay["invalid"]` e non diventa un foro; esce da `cluster.inners`
     come un foro promosso, resta un vuoto (area netta invariata) e nel DXF va sul
-    layer `Invalid`. Un `Diagnostic` `inner-too-close` in `result.warnings` dice
+    layer `Invalid`. Un `Diagnostic` `inner-too-close` in `flat.warnings` dice
     dove. Un inner con un ruolo deciso dal chiamante non si tocca. Solo inner di
     profondità 1.
     An invalid countersink is invalid whole: two `Invalid`, the ring with
     `void=False`, the bottom with `void=True`; no `Hole`.
-  **Muta** `result` e lo ritorna; scrive `holes` / `bending_lines` /
+  Scrive `holes` / `bending_lines` /
   `engrave_lines` su `cluster.overlay`.
 - **`part_fields`** — i dati di lamiera di ogni pezzo, per chi li manda a un
   gestionale o a un CAM (MAP.md D79). Non scrive JSON: restituisce la funzione
   `extra(cluster) -> dict` per `topo.to_json`/`save_json`
-  (`topo.save_json(result, "p.json", extra=part_fields(grade="S275JR", thickness_mm=3.0))`).
+  (`topo.save_json(flat.result, "p.json", extra=part_fields(grade="S275JR", thickness_mm=3.0))`).
   Dal chiamante: `grade` (il grado, es. "S275JR"), `thickness_mm`, `quantity` (default 1), un valore o
   `cluster -> valore`; se manca, `grade` e `thickness_mm` valgono "N/D" con un `UserWarning` (snapbend non
   propone materiale né spessore); un `None` esplicito non viene scritto; `extra`: altri campi suoi. Dal pezzo:
@@ -886,7 +833,7 @@ the lines that touch a part change its contour and its area.
 - Ruoli e layer: `HOLE`, `COUNTERSINK`, `THREADED_HOLE`, `BEND`, `ENGRAVE`,
   `MARKING`, `INVALID`, `LAYER_*`, `is_structural(role)`; `ROLE_STYLES` e `LAYERS`, le
   mappe ruolo → colore e ruolo → layer che chi esporta passa a topo
-  (`topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)`, anche
+  (`topo_dxf.to_dxf(flat.result, role_styles=ROLE_STYLES, layers=LAYERS)`, anche
   `split`, `to_svg`, `to_view_model`): topo non tiene un registro (topo D128).
 - Tipi: `Hole` (`is_void = True`: topo lo toglie dall'area), `BendingLine`,
   `Engraving`, `Invalid` (`reason`, `distance`, `void`: una cosa letta e giudicata
@@ -901,7 +848,7 @@ the lines that touch a part change its contour and its area.
 
 ```python
 snapbend.flat.DashPattern(head, tail, middle=0.0, n_middle=0)
-snapbend.flat.trim_bending_lines(result, pattern: DashPattern | DashRule) -> Result
+snapbend.flat.trim_bending_lines(flat, pattern: DashPattern | DashRule) -> FlatSheet
 # DashRule = Callable[[BendingLine], DashPattern | None]
 ```
 
@@ -911,21 +858,21 @@ sull'ultimo, `n_middle` tratti `middle` in mezzo, vuoti uguali
 regola che la sceglie piega per piega; `None` dalla regola, o tratti che coprono
 tutta la piega, la lasciano intera.
 
-**Muta** `result`: scrive `BendingLine.dashes` (lista di `(start, end)`), che
+**Muta** `flat`: scrive `BendingLine.dashes` (lista di `(start, end)`), che
 `contours` disegna come una LINE per tratto e `to_dict()` riporta sotto
 `"dashes"`. `start`/`end` e `length` restano l'asse intero e la piega resta una:
 `describe_features` la conta come prima. Ripeterlo sostituisce i tratti.
 
 ```python
 from snapbend.flat import DashPattern, trim_bending_lines
-trim_bending_lines(result, DashPattern(head=20, tail=20, middle=20, n_middle=2))
-trim_bending_lines(result, lambda bl: None if bl.length < 100 else DashPattern(25, 25))
+trim_bending_lines(flat, DashPattern(head=20, tail=20, middle=20, n_middle=2))
+trim_bending_lines(flat, lambda bl: None if bl.length < 100 else DashPattern(25, 25))
 ```
 
 ### `clip_bending_lines`
 
 ```python
-snapbend.flat.clip_bending_lines(result) -> Result
+snapbend.flat.clip_bending_lines(flat) -> FlatSheet
 ```
 
 Accorcia le pieghe al bordo dopo che il chiamante ha tolto materiale
@@ -935,22 +882,22 @@ parte dentro l'outer attuale (`topo.geometry.cut_by(..., keep="inside")`):
 più corta, divisa in un `BendingLine` per pezzo se il vuoto la attraversa, o
 tolta se è tutta fuori. Una piega che corre lungo il bordo resta com'è.
 
-**Muta** `result`: sostituisce `bending_lines` di ogni cluster; una piega
+**Muta** `flat`: sostituisce `bending_lines` di ogni cluster; una piega
 cambiata ha `start`, `end`, `length` nuovi e `dashes` vuoto (si rifà con
-`trim_bending_lines`). Un `Diagnostic` in `result.warnings` per ogni piega
+`trim_bending_lines`). Un `Diagnostic` in `flat.warnings` per ogni piega
 cambiata: `bend-shortened` (con i mm persi) o `bend-removed`.
 
 ```python
 cluster.outer = topo.Contour.from_segments(
     topo.geometry.contour_minus(cluster.outer.segments, topo.geometry.circle(1.5, center=c))[0],
     role=cluster.outer.role, depth=cluster.outer.depth, parent=cluster.outer.parent)
-clip_bending_lines(result)
+clip_bending_lines(flat)
 ```
 
 ### `widen_gaps`
 
 ```python
-snapbend.flat.widen_gaps(result, min_gap: float) -> Result
+snapbend.flat.widen_gaps(flat, min_gap: float) -> FlatSheet
 ```
 
 For decorative panels with free-form cuts, called on purpose: `detect_flat`
@@ -965,21 +912,21 @@ slots, windows and everything in the overlay never move.** A curve with no
 room, that would end with a narrower gap than it had or across another cut,
 stays as drawn. Tips (sides converging to 0 with no minimum) are not looked at.
 
-**Mutates** `result`: `cluster.inners`. One `gap-widened` `Diagnostic` per
+**Mutates** `flat`: `cluster.inners`. One `gap-widened` `Diagnostic` per
 deformed curve (its largest move), one `gap-too-narrow` per gap left under
 `min_gap`, with its two points.
 **Raises** `ValueError` if `min_gap` is not a finite number > 0.
 
 ```python
-result = detect_flat(doc, "holes")
-widen_gaps(result, 1.0)          # free-form cuts at least 1 mm from any other
+flat = detect_flat(doc, "holes")
+widen_gaps(flat, 1.0)          # free-form cuts at least 1 mm from any other
 ```
 
 ### `change_length`
 
 ```python
-snapbend.flat.change_length(result, start: tuple[float, float], end: tuple[float, float],
-                            by: float) -> Result
+snapbend.flat.change_length(flat, start: tuple[float, float], end: tuple[float, float],
+                            by: float) -> FlatSheet
 ```
 
 The part made longer (`by > 0`) or shorter (`by < 0`) by `by` mm across the infinite line through `start` →
@@ -993,19 +940,21 @@ moves by `by / 2`, the middle of the bend zone. A hole or a text wholly
 beyond the line moves whole and keeps its shape and its distance from the
 bend. Every topo primitive (`topo.geometry.cut_and_shift`). Swap
 `start`/`end` to move the other side; for several bends call it once per
-bend, reading each next bend from the result. `snapbend.bend_stretch` gives
+bend, reading each next bend from the piece. `snapbend.bend_stretch` gives
 `by` from each bend's K.
 
 With `by < 0` a strip `|by|` wide, centred on the line, is removed and the
 left side closes the gap: the exact inverse of lengthening. Only straight
 edges perpendicular to the line (within 0.01 mm over the strip, for drawings
 with rounded coordinates) may be in the strip; a hole, a corner, an arc
-or a slanted edge there is refused, and `result` is left untouched.
+or a slanted edge there is refused, and `flat` is left untouched.
 
-**Mutates** `result`: every cluster's outer and inners (inners re-linked to
-the new parents), the overlay items, `result.loose`, `result.texts`
+**Mutates** `flat`: every cluster's outer and inners (inners re-linked to
+the new parents), the overlay items, `flat.loose`, `flat.texts`
 (position and drawn geometry; `measures` are not moved). A `Hole` crossed by
-the line keeps its `diameter`, no longer true.
+the line keeps its `diameter`, no longer true. What the change makes false is
+dropped: `flanges`, `sides`, the sizes in `meta` (`length_changed` lists each `by`),
+`position` of the bends, and K and deduction of a bend on the line (`rule` "changed").
 **Raises** `ValueError` if `by` is 0 or not finite, `start` and `end` are the
 same point, or the strip to remove holds anything but perpendicular edges.
 
@@ -1013,28 +962,27 @@ same point, or the strip to remove holds anything but perpendicular edges.
 from snapbend import bend_stretch
 from snapbend.flat import detect_flat, change_length
 
-result = detect_flat(doc, "all")
-(bend,) = result.clusters[0].features("bending_lines")
+flat = detect_flat(doc, "all")
+(bend,) = flat.clusters[0].features("bending_lines")
 (row,) = bend_stretch([90], thickness=2.0, total=1.5)
-change_length(result, bend.start, bend.end, row.by)
+change_length(flat, bend.start, bend.end, row.by)
 ```
 
 ### `add_hole`, `add_inner`
 
 ```python
-snapbend.flat.add_hole(result, center: tuple[float, float], diameter: float) -> Result
-snapbend.flat.add_inner(result, contour: list[dict] | list[segment]) -> Result
+snapbend.flat.add_hole(flat, center: tuple[float, float], diameter: float) -> FlatSheet
+snapbend.flat.add_inner(flat, contour: list[segment]) -> FlatSheet
 ```
 
-A round hole, or one closed inner contour, added to a part already read (D103).
-`contour` is in the schema of `topo.load_geometry` (roles are ignored) or is a
-list of topo primitives, as `topo.geometry.rectangle` returns. The part is the
+A round hole, or one closed inner contour, added to the piece (D103).
+`contour` is a list of topo primitives, as `topo.geometry.rectangle` returns. The part is the
 one the shape lies in; an island before the part around its window. A hole is a
 `Hole` at any diameter (`source="labeled"`), an inner stays an inner even if it
 is a circle.
 
-**Mutates** `result` (`overlay["holes"]`, `inners`) and returns it.
-**Raises** `ValueError`, with `result` untouched: a diameter not finite or not
+**Mutates** `flat` (`overlay["holes"]`, `inners`) and returns it.
+**Raises** `ValueError`, with `flat` untouched: a diameter not finite or not
 > 0, a contour not closed or more than one, a shape not wholly inside a part, or
 one that touches or overlaps another cut (a countersink counts with its outer
 diameter). A hole on a bend line is accepted.
@@ -1042,30 +990,33 @@ diameter). A hole on a bend line is accepted.
 ### `chamfer_corners`, `round_corners`
 
 ```python
-snapbend.flat.chamfer_corners(result, size: float, corners: list[tuple[float, float]]) -> Result
-snapbend.flat.round_corners(result, radius: float, corners: list[tuple[float, float]]) -> Result
+snapbend.flat.chamfer_corners(flat, size: float, corners: list[tuple[float, float]] | None = None) -> FlatSheet
+snapbend.flat.round_corners(flat, radius: float, corners: list[tuple[float, float]] | None = None) -> FlatSheet
 ```
 
 The corners at the given points (within 0.01 mm), of an outer or of an inner
 contour, cut with a chamfer of `size` along each side or an arc of `radius`
-(D103). `corners` is required: a drawing has many, which ones is the caller's.
+(D103). `None` is every corner, and only on an outer still as a recipe made it, all of
+straight sides: a drawing has many, which ones is the caller's.
 A corner that points into the material is filled.
 
-**Mutates** `result` (the contours; inners re-linked) and returns it.
-**Raises** `ValueError`, with `result` untouched even when only one point is
+**Mutates** `flat` (the contours; inners re-linked) and returns it.
+**Raises** `ValueError`, with `flat` untouched even when only one point is
 wrong: not a corner between two straight sides, a cut longer than what is left
-of a side, another cut, another edge or a bend line in the way.
+of a side, another cut, another edge or a bend line in the way. On a `BentProfile`
+`meta` gets `net_width_first` and `net_width_last`, the straight edge left at the
+free edge of the first and of the last flange.
 
 ```python
-result = detect_flat(topo_dxf.load_dxf("part.dxf"), "all")
-chamfer_corners(result, 10, corners=[(0, 0), (0, 200)])
-add_hole(result, (25, 40), 9)
+flat = detect_flat(topo_dxf.load_dxf("part.dxf"), "all")
+chamfer_corners(flat, 10, corners=[(0, 0), (0, 200)])
+add_hole(flat, (25, 40), 9)
 ```
 
 ### `find_reliefs`, `CornerRelief`
 
 ```python
-snapbend.flat.find_reliefs(result) -> list[CornerRelief]
+snapbend.flat.find_reliefs(flat) -> list[CornerRelief]
 ```
 
 Every corner of a read part where two bends meet, with the relief drawn there
@@ -1083,40 +1034,39 @@ Every corner of a read part where two bends meet, with the relief drawn there
 ### `replace_reliefs`
 
 ```python
-snapbend.flat.replace_reliefs(result, relief, *, thickness=None) -> Result
+snapbend.flat.replace_reliefs(flat, relief) -> FlatSheet
 # relief: Relief | Callable[[CornerRelief], Relief | None]   (ReliefRule; None: leave that corner)
 ```
 
 The old relief taken out and the new one cut in, at every corner or where the
 rule says; a sharp corner gets one too. Wall edges and bend lines are carried to
 the new cut (the dashes of those bends are dropped). A size left at `None` comes
-from the old relief, the width of an `OblongRelief` from `thickness`.
+from the old relief, the width of an `OblongRelief` from the thickness of the sheet.
 
-**Mutates** `result` and returns it. **Warns** in `result.warnings`:
+**Mutates** `flat` and returns it. **Warns** in `flat.warnings`:
 `relief-smaller` (it frees the bends less than the old one), `relief-unchecked`
 (the corner was sharp), `relief-kept` (a corner with a `problem`, left as it was).
-**Raises** `ValueError`, with `result` untouched: a rule that gives a shape to a
+**Raises** `ValueError`, with `flat` untouched: a rule that gives a shape to a
 corner with a `problem`, a size missing or too small, a whole wall edge taken, another
 cut or part in the way.
 
 ```python
-replace_reliefs(result, OblongRelief(), thickness=3)
-replace_reliefs(result, lambda c: None if c.problem else OblongRelief(width=3, depth=8))
+replace_reliefs(flat, OblongRelief())
+replace_reliefs(flat, lambda c: None if c.problem else OblongRelief(width=3, depth=8))
 ```
 
 ### `find_near_cuts`, `NearCut`
 
 ```python
-snapbend.flat.find_near_cuts(result, *, thickness, calibration="default", angle_deg=90,
-                             material="acciaio", min_distance=None) -> list[NearCut]
+snapbend.flat.find_near_cuts(flat, *, min_distance=None) -> list[NearCut]
 ```
 
 Every hole or inner contour whose border is nearer than `min_distance` to a bend
 line of its part (D114, D115). `min_distance=None`:
-`Calibration.min_cut_distance(thickness, angle_deg, material)`, half the bent zone
-(radius and K of the calibration) plus 2t; 9.12 mm at 3 mm with the default one.
-The thickness is asked for because a cutting file does not carry it, nor the
-angle: 90° is assumed. The bends must have been read (`features="all"`). Changes
+`Calibration.min_cut_distance`, half the bent zone plus 2t, from the thickness of
+the sheet and from each bend (angle, and radius, K and die if known); 9.12 mm at
+3 mm and 90° with the default calibration. A drawing says neither: give
+`thickness` to `detect_flat` and call `set_bends()`. The bends must have been read (`features="all"`). Changes
 nothing.
 
 Not listed: a cut that crosses the bend line or lies against it, one beside a stretch already open,
@@ -1128,13 +1078,14 @@ a notch of the outer.
 | `start`, `end` | the cut projected on the bend line, its whole width |
 | `cluster`, `bend`, `cut` | the part, its `BendingLine`, the `Hole` or `Contour` |
 
-**Raises** `ValueError` on a measure that is not valid.
+**Raises** `ValueError` on a measure that is not valid, or that is needed and not
+known.
 
 ### `open_bends`, `BendOpening`
 
 ```python
-snapbend.flat.open_bends(result, opening=None, *, thickness, calibration="default", angle_deg=90,
-                         material="acciaio", min_distance=None, at=None, move_touching=False) -> Result
+snapbend.flat.open_bends(flat, opening=None, *, min_distance=None, at=None,
+                         move_touching=False) -> FlatSheet
 snapbend.flat.BendOpening(shape="stadium", width=None, overhang=0.0)   # or "rectangle"
 ```
 
@@ -1143,7 +1094,7 @@ not pull it out of shape. **With `opening=None` nothing is cut**, each cut is on
 reported. The straight sides are as long as the cut is wide along the bend, plus
 `overhang` at each end; the round ends of a stadium come after them. `width=None`:
 `Calibration.opening_width(thickness)`; in the default one 1.0 mm up to 3 mm of
-sheet, then 0.2 more per mm (1.2 at 4, 2.0 at 8). `at`: only these, picked from `find_near_cuts` on the same `result`. Two
+sheet, then 0.2 more per mm (1.2 at 4, 2.0 at 8). `at`: only these, picked from `find_near_cuts` on the same `flat`. Two
 openings with less than their width between them become one. The bend line is cut at
 the opening, one `BendingLine` per piece; they still count as one bend. The dashes
 of a cut line are dropped: `trim_bending_lines` after, not before.
@@ -1154,28 +1105,28 @@ side lies on the bend line (D117); a straight side cuts the bend line too. Texts
 and loose marks drawn on it stay where they are. To move only some, pass them in
 `at`.
 
-**Mutates** `result` (`inners`, the overlay) and returns it. **Warns** in `result.warnings`:
+**Mutates** `flat` (`inners`, the overlay) and returns it. **Warns** in `flat.warnings`:
 `cut-near-bend` (nothing was asked for), `cut-touches-opening` (left as it was, or
 no room to move it), `cut-moved` (with the millimetres), `bend-opening-skipped` (it
 would touch another cut or the border).
-**Raises** `ValueError`, with `result` untouched, on a measure that is not valid.
+**Raises** `ValueError`, with `flat` untouched, on a measure that is not valid.
 
 ```python
-open_bends(result, BendOpening(), thickness=3)
-open_bends(result, BendOpening("rectangle", width=1.5), thickness=3, min_distance=12)
+open_bends(flat, BendOpening())
+open_bends(flat, BendOpening("rectangle", width=1.5), min_distance=12)
 ```
 
 ### `find_angled_ends`, `AngledEnd`
 
 ```python
-snapbend.flat.find_angled_ends(result, *, thickness, calibration="default", v_opening=None) -> list[AngledEnd]
+snapbend.flat.find_angled_ends(flat, *, v_opening=None) -> list[AngledEnd]
 ```
 
 Every end of a bend where the outline does not go straight across and a side comes
 inwards over the die, `v_opening / 2` on each side of the bend line (D118): a
 flange cut at 45° to be welded, as in a frame. `v_opening=None`:
-the die of the calibration for the thickness; the default one knows none, and without
-a die the answer is empty. The bends must have been read (`features="all"`). Changes nothing.
+the die of each bend (`BendResult.cava`), then that of the calibration for the
+thickness; the default one knows none, and a bend without a die is left out. The bends must have been read (`features="all"`). Changes nothing.
 
 | field | |
 |---|---|
@@ -1190,8 +1141,7 @@ a die the answer is empty. The bends must have been read (`features="all"`). Cha
 ### `open_angled_ends`
 
 ```python
-snapbend.flat.open_angled_ends(result, opening=None, *, thickness, calibration="default",
-                               v_opening=None, at=None) -> Result
+snapbend.flat.open_angled_ends(flat, opening=None, *, v_opening=None, at=None) -> FlatSheet
 ```
 
 A `BendOpening` cut from the outline along the bend at each of those ends, or only
@@ -1199,24 +1149,24 @@ at the ones in `at`. **With `opening=None` nothing is cut.** The straight sides 
 at `AngledEnd.end`; width as in `open_bends`. The bend line is cut there, its dashes
 dropped.
 
-**Mutates** `result` (`outer`, `bending_lines`) and returns it. **Warns**:
+**Mutates** `flat` (`outer`, `bending_lines`) and returns it. **Warns**:
 `bend-end-angled` (nothing was asked for), `bend-opening-skipped` (another cut in the
-way, or the part would come apart), `die-unknown` (an opening asked for without a die:
-nothing is cut). **Raises** `ValueError`, with `result` untouched,
+way, or the part would come apart), `die-unknown` (an opening asked for, and a bend
+without a die: nothing is cut there). **Raises** `ValueError`, with `flat` untouched,
 on a measure that is not valid.
 
 ```python
-ends = find_angled_ends(result, thickness=3, v_opening=24)
-open_angled_ends(result, BendOpening(), thickness=3, at=[e for e in ends if e.angle < 150])
+ends = find_angled_ends(flat, v_opening=24)
+open_angled_ends(flat, BendOpening(), v_opening=24, at=[e for e in ends if e.angle < 150])
 ```
 
 ### `add_tabs`
 
 ```python
-snapbend.flat.add_tabs(result, width: float = 2.0, count: int = 4,
+snapbend.flat.add_tabs(flat, width: float = 2.0, count: int = 4,
                        min_size: float = 1.0,
                        points: Sequence[tuple[float, float]] | None = None,
-                       small_to_loose: bool = False) -> Result
+                       small_to_loose: bool = False) -> FlatSheet
 ```
 
 Tabs (micro-joints) that keep every island in its window (D93). An island is
@@ -1229,7 +1179,7 @@ would cross another cut or another tab is rejected and the next nearest
 boundary is tried. An island whose smaller bbox side is under `min_size` mm
 (default 1, D95) gets none and falls — it is still an obstacle, never a
 tab's partner; with `small_to_loose=True` it is not a part either: its
-cluster leaves `result.clusters` and its contours go to `result.loose` as
+cluster leaves `flat.clusters` and its contours go to `flat.loose` as
 `unknown` closed curves of the host (`island-to-loose`); so does one that no chain of tabs joins to the part. Defaults
 from smoother's prototype. Works on every topo primitive (lines, arcs,
 ellipses, B-splines, parabolas, hyperbolas, formulas, clothoids). Run it
@@ -1240,9 +1190,9 @@ boundary nearest to it — an island or a window, within `width` mm, else a
 `tab-point-unused` warning — to the nearest other boundary facing it.
 `count` and `min_size` are not used; an island with no point falls.
 
-**Mutates** `result`: a tabbed island is merged into the part around it (its
+**Mutates** `flat`: a tabbed island is merged into the part around it (its
 inners, overlay, loose curves and texts go to the host, its cluster leaves
-`result.clusters`, every `cluster_ref` is renumbered); the window and the
+`flat.clusters`, every `cluster_ref` is renumbered); the window and the
 island's outer are replaced in `cluster.inners` by the closed cuts left
 between the tabs. Deeper islands are merged first. `Diagnostic`s:
 `island-tabbed` per window, `island-not-tabbed` per island that falls,
@@ -1251,24 +1201,24 @@ between the tabs. Deeper islands are merged first. `Diagnostic`s:
 not an int >= 1, or `min_size` is not a finite number >= 0.
 
 ```python
-result = detect_flat(doc, "all")
-add_tabs(result, width=1.5, count=3)
-add_tabs(result, points=[(35, 0), (0, 40)])   # by hand: on the island, on the window
+flat = detect_flat(doc, "all")
+add_tabs(flat, width=1.5, count=3)
+add_tabs(flat, points=[(35, 0), (0, 40)])   # by hand: on the island, on the window
 ```
 
 ```python
 import topo, topo_dxf
 from snapbend.flat import detect_flat, describe_features
 
-result = detect_flat(topo_dxf.load_dxf("pezzo.dxf"), features="all")
-if result.is_valid:
-    print(describe_features(result.clusters[0]))
-    topo_dxf.to_dxf(result, allow_invalid=False).saveas("pezzo_letto.dxf")
+flat = detect_flat(topo_dxf.load_dxf("pezzo.dxf"), features="all")
+if flat.is_valid:
+    print(describe_features(flat.clusters[0]))
+    flat.to_dxf("pezzo_letto.dxf")
 ```
 
 ---
 
-## Sezioni in una tavola a viste — `snapbend.drawing` (richiede topo)
+## Sezioni in una tavola a viste — `snapbend.drawing`
 
 ### `find_sections`
 
@@ -1283,11 +1233,11 @@ Quali contorni chiusi della tavola sono sezioni di lamiera (MAP.md D69).
 Legge con `read_section()` ogni contorno da solo — outer di un'isola, suoi
 `inners`, `ClosedCurve` in `loose` senza ruolo non strutturale. Uno alla
 volta: i profili chiusi (tubi) non si cercano. Torna solo ciò che è
-`is_sheet_metal`; piegata o no lo dice `reading.is_bent`. Non muta `result`,
+`is_sheet_metal`; piegata o no lo dice `reading.is_bent`. Non muta `flat`,
 non solleva. Contorni con spline o ellissi non si leggono.
 
 `DrawnSection`: `contour` (outer, inner o `ClosedCurve` di `loose`),
-`cluster_ref` (indice dell'isola in `result.clusters`, `None` fuori da
+`cluster_ref` (indice dell'isola in `flat.clusters`, `None` fuori da
 tutte), `reading` (`SectionReading`).
 
 ```python
@@ -1312,14 +1262,14 @@ flat = BentProfile(
     flanges=[100, 110], bends=[Bend(angle=90)],
     thickness=3, width=300, calibration="default",
 ).develop()
-flat.to_dxf("sviluppo.dxf")           # richiede topo
+flat.to_dxf("sviluppo.dxf")
 
 # 2. Le quote come le dà un carpentiere (esterno-esterno), non a mezzeria
 sec = Section.from_external_flanges("L", [100, 110], [90], thickness=3)
 sec.to_dxf("sezione_quotata.dxf")     # vista in sezione con le quote marcate
 
 # 3. Leggere un contorno esistente (round-trip sullo stesso pezzo)
-reading = read_section(sec.section().entities)
+reading = read_section(sec.section())
 assert reading.is_sheet_metal and reading.is_bent
 assert reading.centerline_segments and reading.thickness == 3
 

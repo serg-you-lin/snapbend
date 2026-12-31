@@ -1,12 +1,12 @@
 """
 snapbend/flat/__init__.py
 -------------------------
-Lettura di processo di un pezzo piano (file di taglio / sviluppo) sopra
-topo: fori, svasature, filettati, pieghe, incisioni; il tratteggio delle pieghe. Richiede topo
-installato (il resto di snapbend no). Arrivato da topo, topo MAP.md D88.
+The flat piece, `FlatSheet`: read from a cutting file (holes, countersinks, threads,
+bends, engraving) and changed, whether it was read or made by a recipe.
 
-    from snapbend.flat import detect_flat
-    result = detect_flat(topo_dxf.load_dxf("pezzo.dxf"), features="all")
+    from snapbend.flat import add_hole, detect_flat
+    flat = detect_flat(topo_dxf.load_dxf("part.dxf"), features="all", thickness=3)
+    add_hole(flat, (25, 60), 9).to_dxf("changed.dxf")
 """
 
 from .roles import (
@@ -23,6 +23,7 @@ from .edit import (
     chamfer_corners, change_length, clip_bending_lines, find_angled_ends, find_near_cuts,
     open_angled_ends, open_bends, replace_reliefs, round_corners, trim_bending_lines, widen_gaps,
 )
+from .sheet import FlatSheet
 from .model import (
     Hole, BendingLine, Engraving, ClassifiedEntity,
     HOLE_TYPE_PLAIN, HOLE_TYPE_COUNTERSINK, HOLE_TYPE_THREADED,
@@ -33,7 +34,7 @@ __all__ = [
     "LAYER_HOLE", "LAYER_COUNTERSINK", "LAYER_THREADED_HOLE", "LAYER_BENDING",
     "LAYER_ENGRAVE", "LAYER_MARKING", "LAYER_INVALID", "ROLE_STYLES", "LAYERS", "is_structural",
     "HOLE_DIAMETER_THRESHOLD",
-    "detect_flat", "describe_features", "ALL_FEATURES", "part_fields",
+    "FlatSheet", "detect_flat", "describe_features", "ALL_FEATURES", "part_fields",
     "DashPattern", "DashRule", "clip_bending_lines", "trim_bending_lines", "widen_gaps", "add_tabs", "change_length",
     "add_hole", "add_inner", "chamfer_corners", "round_corners",
     "CornerRelief", "ReliefRule", "find_reliefs", "replace_reliefs",

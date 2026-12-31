@@ -1,6 +1,5 @@
 """
 snapbend/io
----------
-Export/serializzazione. L'unico strato che importa topo (lazy): traduce
-un `FlatGeometry` in un DXF vero.
+-----------
+Writing: a `FlatSheet` or a section view to DXF and JSON.
 """

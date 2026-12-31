@@ -2,8 +2,8 @@
 snapbend/core/cone.py
 --------------------
 Sviluppo piano del tronco di cono (settore anulare). Stessa matematica di
-`cono.py` (dxf-forge), riscritta come motore parametrico puro — zero
-dipendenze, zero DXF: `develop()` ritorna dati, non un file.
+`cono.py` (dxf-forge), riscritta come motore parametrico. `develop()`
+ritorna un `FlatSheet`, non un file.
 
 Convenzione: i diametri si danno ESTERNI (`top_outer_diameter`,
 `bottom_outer_diameter`) oppure INTERNI (`top_inner_diameter`,
@@ -65,12 +65,17 @@ per dire all'operatore come impostare la macchina.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
-from ..model.geometry import FlatGeometry, polar_point, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims
+import topo
+
+from ..flat.build import flat_from_segments
+from ..flat.sheet import FlatSheet
+from ..model.sheet import Sheet
 from .bend import resolve_facet_bend
-from .sheet import Sheet
+from .orientation import check_orientation, swap_xy
+from .wrapped import check_end_trims, resolve_outer_diameter, resolve_seam_gap
 
 _TOL = 1e-9
 
@@ -79,66 +84,29 @@ _TOL = 1e-9
 _BEND_LINE_INSET = 0.5
 
 
-def _sector_entities(r_inner: float, r_outer: float, angle: float, role: str = None) -> list:
+def _polar(radius: float, angle_deg: float) -> tuple:
+    a = math.radians(angle_deg)
+    return radius * math.cos(a), radius * math.sin(a)
+
+
+def _sector(r_inner: float, r_outer: float, angle: float) -> list:
     """Settore anulare simmetrico rispetto a X, ampiezza angolare `angle` (gradi)."""
-    a0, a1 = -angle / 2.0, angle / 2.0
-    p_inner_1, p_outer_1 = polar_point(r_inner, a0), polar_point(r_outer, a0)
-    p_inner_2, p_outer_2 = polar_point(r_inner, a1), polar_point(r_outer, a1)
-
-    def _tag(d: dict) -> dict:
-        if role is not None:
-            d["role"] = role
-        return d
-
+    half = angle / 2.0
+    a = math.radians(half)
+    center = (0.0, 0.0)
     return [
-        _tag({
-            "type": "arc", "center": (0.0, 0.0), "radius": r_outer,
-            "start_angle": a0, "end_angle": a1, "ccw": True,
-        }),
-        _tag({"type": "line", "start": p_outer_2, "end": p_inner_2}),
-        _tag({
-            "type": "arc", "center": (0.0, 0.0), "radius": r_inner,
-            "start_angle": a1, "end_angle": a0, "ccw": False,
-        }),
-        _tag({"type": "line", "start": p_inner_1, "end": p_outer_1}),
+        topo.primitives.CircleSeg(center=center, radius=r_outer, start_angle=-a, end_angle=a, ccw=True),
+        topo.primitives.LineSeg(start=_polar(r_outer, half), end=_polar(r_inner, half)),
+        topo.primitives.CircleSeg(center=center, radius=r_inner, start_angle=a, end_angle=-a, ccw=False),
+        topo.primitives.LineSeg(start=_polar(r_inner, -half), end=_polar(r_outer, -half)),
     ]
 
 
-def _faceted_sector_outline(r_inner: float, r_outer: float, vertex_angles: list, role: str) -> list:
-    """
-    Perimetro del settore sfaccettato fra i vertici dati: N corde esterne, un
-    lato radiale, N corde interne (in verso opposto per richiudere il loop),
-    l'altro lato radiale. Tutte con lo stesso `role` (bordo di taglio).
-    """
-    n = len(vertex_angles) - 1
-    entities = []
-    for i in range(n):
-        entities.append({
-            "type": "line",
-            "start": polar_point(r_outer, vertex_angles[i]),
-            "end": polar_point(r_outer, vertex_angles[i + 1]),
-            "role": role,
-        })
-    entities.append({
-        "type": "line",
-        "start": polar_point(r_outer, vertex_angles[-1]),
-        "end": polar_point(r_inner, vertex_angles[-1]),
-        "role": role,
-    })
-    for i in range(n, 0, -1):
-        entities.append({
-            "type": "line",
-            "start": polar_point(r_inner, vertex_angles[i]),
-            "end": polar_point(r_inner, vertex_angles[i - 1]),
-            "role": role,
-        })
-    entities.append({
-        "type": "line",
-        "start": polar_point(r_inner, vertex_angles[0]),
-        "end": polar_point(r_outer, vertex_angles[0]),
-        "role": role,
-    })
-    return entities
+def _faceted_sector(r_inner: float, r_outer: float, vertex_angles: list) -> list:
+    """Settore sfaccettato fra i vertici dati: le corde esterne, un lato
+    radiale, le corde interne in verso opposto, l'altro lato."""
+    return topo.geometry.polygon([_polar(r_outer, a) for a in vertex_angles]
+                   + [_polar(r_inner, a) for a in reversed(vertex_angles)])
 
 
 @dataclass(kw_only=True)
@@ -162,8 +130,8 @@ class Cone(Sheet):
     facet_k_factor: Optional[float] = None      # esplicito -> batte la calibrazione, non un misurato (MAP.md D97)
     label: str = "cone"
 
-    def develop(self) -> FlatGeometry:
-        """Calcola il settore anulare (liscio o sfaccettato) e ritorna un FlatGeometry."""
+    def develop(self) -> FlatSheet:
+        """Calcola il settore anulare (liscio o sfaccettato) e ritorna un `FlatSheet`."""
         if self.thickness < 0:
             raise ValueError("thickness non può essere negativo.")
         top_outer = resolve_outer_diameter(
@@ -184,7 +152,7 @@ class Cone(Sheet):
                 "usane solo uno (sector_angle esplicito, o split per una "
                 "frazione uguale dello sviluppo naturale)."
             )
-        _check_orientation(self.orientation)
+        check_orientation(self.orientation)
         if self.faceted and self.n_facets < 3:
             raise ValueError("n_facets deve essere almeno 3.")
 
@@ -234,26 +202,25 @@ class Cone(Sheet):
         else:
             effective_angle = full_angle / self.split
 
-        bends = []
+        bends, bend_ends = [], []
         if self.faceted:
-            entities, reference_entities, extra_meta, bends = self._develop_faceted(
+            outer, bend_ends, reference, extra_meta, bends = self._develop_faceted(
                 r_inner, r_outer, big_r, small_r, full_angle, effective_angle, gap,
                 trim_inner, trim_outer,
             )
         else:
-            entities, reference_entities, extra_meta = self._develop_smooth(
+            outer, reference, extra_meta = self._develop_smooth(
                 r_inner, r_outer, effective_angle, gap, trim_inner, trim_outer,
             )
 
         if self.orientation == "vertical":
-            entities = swap_xy(entities)
-            reference_entities = swap_xy(reference_entities)
+            outer, reference = swap_xy(outer), swap_xy(reference)
+            bend_ends = swap_xy(bend_ends)
 
         meta = {
             "top_outer_diameter": top_outer,
             "bottom_outer_diameter": bottom_outer,
             "height": self.height,
-            "thickness": self.thickness,
             "seam_margin": self.seam_margin,
             "seam_overlap": self.seam_overlap,
             "top_trim": self.top_trim,
@@ -266,13 +233,8 @@ class Cone(Sheet):
             "full_angle_deg": full_angle,
             "split": self.split,
             **extra_meta,
-            **self._order_meta(),
         }
-
-        return FlatGeometry(
-            entities=entities, label=self.label, meta=meta,
-            reference_entities=reference_entities, bends=bends,
-        )
+        return flat_from_segments(self, outer, bend_ends, bends, meta=meta, reference=reference)
 
     # ------------------------------------------------------------------
 
@@ -284,13 +246,12 @@ class Cone(Sheet):
         if cut_angle <= 0:
             raise ValueError("seam_margin troppo grande rispetto allo sviluppo del cono.")
 
-        entities = _sector_entities(r_inner + trim_inner, r_outer - trim_outer, cut_angle, role="outer")
-
-        reference_entities = []
+        outer = _sector(r_inner + trim_inner, r_outer - trim_outer, cut_angle)
+        reference = []
         if gap != 0 or trim_inner or trim_outer:
-            reference_entities = _sector_entities(r_inner, r_outer, effective_angle)
+            reference = _sector(r_inner, r_outer, effective_angle)
 
-        return entities, reference_entities, {"sector_angle_deg": cut_angle}
+        return outer, reference, {"sector_angle_deg": cut_angle}
 
     def _develop_faceted(self, r_inner: float, r_outer: float, big_r: float, small_r: float,
                          full_angle: float, effective_angle: float, gap: float,
@@ -322,15 +283,14 @@ class Cone(Sheet):
 
         if self.facet_bend_radius is not None and self.facet_bend_radius <= 0:
             raise ValueError("facet_bend_radius deve essere maggiore di zero.")
-        calibration = self._resolved_calibration()
+        calibration = self.resolved_calibration()
         bend_radius, k, bend_result = resolve_facet_bend(
             calibration, self.thickness, angular_step,
             self.facet_bend_radius, self.facet_k_factor, self.material,
         )
         bend_allowance = bend_result.bend_allowance
-        # Tutte le N-1 faccette sono identiche (poligono regolare, stesso
-        # angolo ovunque) - un solo BendResult calcolato, ripetuto.
-        bends = [bend_result for _ in range(n - 1)]
+        # Le N-1 pieghe sono identiche (poligono regolare), ma ognuna è un oggetto suo.
+        bends = [replace(bend_result) for _ in range(n - 1)]
 
         vertex_angles_full = [-full_span / 2.0 + i * angular_step for i in range(n + 1)]
 
@@ -345,26 +305,20 @@ class Cone(Sheet):
                 )
 
         cut_inner, cut_outer = r_inner + trim_inner, r_outer - trim_outer
-        entities = _faceted_sector_outline(cut_inner, cut_outer, vertex_angles, role="outer")
+        outer = _faceted_sector(cut_inner, cut_outer, vertex_angles)
         # Le linee di piega si fermano un filo prima del vero raggio interno/
         # esterno (_BEND_LINE_INSET): se toccassero esattamente lo stesso
         # nodo dei vertici del contorno, il grafo di topo le userebbe per
         # richiudere ogni singola faccetta come loop a sé — 1 parte diventa
         # N parti. Stesso principio per cui in BentProfile/Cylinder le linee
         # di piega non toccano mai gli angoli del rettangolo.
-        for angle in vertex_angles[1:-1]:
-            entities.append({
-                "type": "line",
-                "start": polar_point(cut_inner + _BEND_LINE_INSET, angle),
-                "end": polar_point(cut_outer - _BEND_LINE_INSET, angle),
-                "role": "bending",
-            })
+        bend_ends = [topo.primitives.LineSeg(start=_polar(cut_inner + _BEND_LINE_INSET, angle),
+                                         end=_polar(cut_outer - _BEND_LINE_INSET, angle))
+                     for angle in vertex_angles[1:-1]]
 
-        reference_entities = []
+        reference = []
         if gap != 0 or trim_inner or trim_outer:
-            reference_entities = _faceted_sector_outline(r_inner, r_outer, vertex_angles_full, role=None)
-            for e in reference_entities:
-                e.pop("role", None)
+            reference = _faceted_sector(r_inner, r_outer, vertex_angles_full)
 
         extra_meta = {
             "n_facets": n,
@@ -378,4 +332,4 @@ class Cone(Sheet):
             "outer_facet_width": 2.0 * big_r * math.sin(math.pi / n_full),
             "inner_facet_width": 2.0 * small_r * math.sin(math.pi / n_full),
         }
-        return entities, reference_entities, extra_meta, bends
+        return outer, bend_ends, reference, extra_meta, bends

@@ -47,7 +47,7 @@ def _run_pipeline(
 
     result = detect_flat(doc, features="all")
 
-    doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
+    doc_out = topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)
 
     return result, doc_out
 

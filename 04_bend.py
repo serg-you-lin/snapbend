@@ -78,7 +78,7 @@ WIDTH = 50.0
 SVILUPPO_VERO_TRUBEND = 225.78
 
 
-def sviluppo(calibration) -> "FlatGeometry":
+def sviluppo(calibration) -> "FlatSheet":
     return BentProfile(
         flanges=FLANGES_MEZZERIA,
         bends=[Bend(angle=90)],            # niente cava, niente raggio: decide la calibrazione

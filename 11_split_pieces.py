@@ -106,7 +106,7 @@ def main() -> None:
     half_as_section = faceted_piece_as_section(cyl_half_faceted, 3.0, "half_cylinder_12")
     write_part_dxf(
         cyl_half_faceted, OUTPUT_DIR / "11_cylinder_half_faceted_with_section.dxf",
-        section_flat=half_as_section.section(), quotes=half_as_section.flange_quotes(),
+        section=half_as_section.section(), quotes=half_as_section.flange_quotes(),
         thickness=3.0, include_header=True,
     )
 

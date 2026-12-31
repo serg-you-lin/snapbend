@@ -14,8 +14,9 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import topo
 
-from ...core.relief import Relief, ReliefCut
+from ...model.relief import Relief, ReliefCut
 from ..reliefs import CornerRelief, find_reliefs, ring
+from ..sheet import FlatSheet
 from .common import replace_contours, voids
 
 ReliefRule = Callable[[CornerRelief], Optional[Relief]]
@@ -23,8 +24,7 @@ ReliefRule = Callable[[CornerRelief], Optional[Relief]]
 _NOISE = 1e-6   # mm² — an area this small is no overlap
 
 
-def replace_reliefs(result: topo.Result, relief: Union[Relief, ReliefRule], *,
-                    thickness: Optional[float] = None) -> topo.Result:
+def replace_reliefs(flat: FlatSheet, relief: Union[Relief, ReliefRule]) -> FlatSheet:
     """
     The relief at each corner of `find_reliefs()` taken out and `relief` cut in
     its place; a sharp corner gets one too. `relief` is a shape for every corner
@@ -33,21 +33,21 @@ def replace_reliefs(result: topo.Result, relief: Union[Relief, ReliefRule], *,
     two bend lines (their dashes are dropped: `trim_bending_lines` again).
 
     A size left at None in the shape comes from the relief that was there, which
-    freed the bends that far; the width of an `OblongRelief` from `thickness`.
+    freed the bends that far; the width of an `OblongRelief` from the thickness of the sheet.
     A new relief that frees the bends less than the old one, or one on a sharp
     corner, gives a warning in `result.warnings` (`relief-smaller`,
     `relief-unchecked`). A corner with a `problem` is left as it is when `relief`
     is one shape for all, with a warning (`relief-kept`).
 
-    Mutates `result` and returns it. Raises ValueError, with `result` untouched,
+    Mutates `flat` and returns it. Raises ValueError, with `flat` untouched,
     if a rule gives a shape to a corner with a `problem`, a size is missing or too small, or the new cut
     takes a whole wall edge or meets another cut or another part.
     """
-    if thickness is not None and not (math.isfinite(thickness) and thickness > 0):
-        raise ValueError(f"replace_reliefs(): thickness must be a finite number > 0, got {thickness!r}")
+    result = flat.result
+    thickness = None if flat.thickness is None else flat.known_thickness("replace_reliefs()")
     work: Dict[int, List[Tuple[CornerRelief, ReliefCut]]] = {}
     warnings = []
-    for found in find_reliefs(result):
+    for found in find_reliefs(flat):
         new = relief if isinstance(relief, Relief) else relief(found)
         if new is None:
             continue
@@ -76,7 +76,7 @@ def replace_reliefs(result: topo.Result, relief: Union[Relief, ReliefRule], *,
             cluster.overlay.attach("bending_lines", _bends(cluster, work[id(cluster)]))
             replace_contours(cluster, {id(cluster.outer): contours[id(cluster)]})
     result.warnings.extend(warnings)
-    return result
+    return flat
 
 
 def _freed(found: CornerRelief, cut: ReliefCut, where: str) -> list:
@@ -98,22 +98,8 @@ def _on_bisector(found: CornerRelief, cut: ReliefCut) -> list:
     u = found.corner.outward
     probe = topo.primitives.LineSeg(start=found.crossing, end=(
         found.crossing[0] - u[0] * reach, found.crossing[1] - u[1] * reach))
-    return [hit for entity in cut.entities
-            for hit in topo.geometry.intersections(probe, _primitive(entity))] or [found.crossing]
-
-
-def _primitive(entity: dict):
-    """The topo primitive of an entity of `ReliefCut`."""
-    kind = topo.primitives
-    if entity["type"] == "line":
-        return kind.LineSeg(start=entity["start"], end=entity["end"])
-    if entity["type"] == "arc":
-        return kind.CircleSeg(center=entity["center"], radius=entity["radius"], ccw=entity["ccw"],
-                              start_angle=math.radians(entity["start_angle"]),
-                              end_angle=math.radians(entity["end_angle"]))
-    if entity["type"] == "parabola":
-        return kind.ParabolaSeg(entity["vertex"], entity["focus"], entity["start_param"], entity["end_param"])
-    raise ValueError(f"a relief cannot have an entity of type {entity['type']!r}")
+    return [hit for piece in cut.border
+            for hit in topo.geometry.intersections(probe, piece)] or [found.crossing]
 
 
 def _outline(cluster: topo.Cluster, work: List[Tuple[CornerRelief, ReliefCut]]):
@@ -123,7 +109,7 @@ def _outline(cluster: topo.Cluster, work: List[Tuple[CornerRelief, ReliefCut]]):
     starts, ends, borders, gone = {}, {}, {}, set()
     for found, cut in work:
         ends[found.edge_a], starts[found.edge_b] = cut.start, cut.end
-        borders[found.edge_a] = [_primitive(e) for e in cut.entities]
+        borders[found.edge_a] = list(cut.border)
         gone |= {(found.edge_a + k) % n for k in range(1, (found.edge_b - found.edge_a) % n)}
     out = []
     for k, (segment, style) in enumerate(zip(segments, styles)):

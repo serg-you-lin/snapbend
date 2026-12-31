@@ -33,6 +33,10 @@ def circle(x, y, diameter):
     return {"type": "circle", "center": (x, y), "radius": diameter / 2}
 
 
+def segments(*entities):
+    return [e.segment for e in topo.load_geometry(list(entities)).edges]
+
+
 def read(*entities):
     return detect_flat(topo.load_geometry(list(entities)), features="all")
 
@@ -56,18 +60,15 @@ class TestCutouts(unittest.TestCase):
         self.assertAlmostEqual(before - result.clusters[0].area, math.pi * 400, places=6)
         self.assertEqual(sorted(h.diameter for h in result.clusters[0].features("holes")), [10, 40])
 
-    def test_inner_from_dicts_and_from_topo_segments(self):
-        ring = GEOMETRY.polygon([(80, 20), (120, 20), (120, 60), (80, 60)])
-        for contour in ([rectangle(80, 20, 120, 60)], ring):
-            result = plate()
-            add_inner(result, contour)
-            (inner,) = result.clusters[0].inners
-            self.assertAlmostEqual(result.clusters[0].area, 20000 - 1600, places=6)
-            self.assertEqual(str(inner.role), str(topo.model.ContourRole.INNER))
-            self.assertIs(inner.parent, result.clusters[0].outer)
+    def test_inner(self):
+        result = add_inner(plate(), GEOMETRY.polygon([(80, 20), (120, 20), (120, 60), (80, 60)]))
+        (inner,) = result.clusters[0].inners
+        self.assertAlmostEqual(result.clusters[0].area, 20000 - 1600, places=6)
+        self.assertEqual(str(inner.role), str(topo.model.ContourRole.INNER))
+        self.assertIs(inner.parent, result.clusters[0].outer)
 
     def test_a_circle_given_as_inner_stays_an_inner(self):
-        result = add_inner(plate(), [circle(100, 50, 10)])
+        result = add_inner(plate(), segments(circle(100, 50, 10)))
         self.assertEqual((len(result.clusters[0].inners), result.clusters[0].features("holes")), (1, []))
 
     def test_goes_to_the_part_it_lies_in(self):
@@ -106,7 +107,7 @@ class TestCutouts(unittest.TestCase):
     def test_bad_input(self):
         for call in (lambda r: add_hole(r, (50, 50), 0), lambda r: add_hole(r, (math.nan, 50), 5),
                      lambda r: add_inner(r, []),
-                     lambda r: add_inner(r, [{"type": "line", "start": (50, 50), "end": (60, 50)}])):
+                     lambda r: add_inner(r, segments({"type": "line", "start": (50, 50), "end": (60, 50)}))):
             with self.assertRaises(ValueError):
                 call(plate())
 
@@ -190,8 +191,8 @@ class TestSameAsGenerated(unittest.TestCase):
         def profile():
             return BentProfile(flanges=[50, 80], bends=[Bend(angle=90, radius=3)],
                                thickness=2, width=200).develop()
-        slot = [rectangle(80, 80, 100, 120)]
-        generated = profile().chamfer_corners(10).add_hole((20, 50), 9).add_inner(slot)
+        slot = segments(rectangle(80, 80, 100, 120))
+        generated = add_inner(add_hole(chamfer_corners(profile(), 10), (20, 50), 9), slot)
         with tempfile.TemporaryDirectory() as folder:
             path = str(Path(folder) / "part.dxf")
             profile().to_dxf(path, annotate=False)
@@ -201,7 +202,7 @@ class TestSameAsGenerated(unittest.TestCase):
         add_hole(result, (20, 50), 9)
         add_inner(result, slot)
 
-        a, b = generated.to_topo_result().clusters[0], result.clusters[0]
+        a, b = generated.clusters[0], result.clusters[0]
         self.assertAlmostEqual(a.area, b.area, places=3)
         for one, other in zip(a.outer.bbox, b.outer.bbox):
             self.assertAlmostEqual(one, other, places=3)

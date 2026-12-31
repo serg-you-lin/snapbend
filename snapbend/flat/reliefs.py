@@ -14,10 +14,11 @@ from typing import List, Optional, Tuple
 
 import topo
 
-from ..core.relief import (
+from ..model.relief import (
     OblongRelief, Point, Relief, ReliefCorner, RoundRelief, SquareRelief, along, dot, minus,
 )
 from .model import BendingLine
+from .sheet import FlatSheet
 
 _TOUCH = 0.05            # mm — a drawn relief this close to a shape has that shape
 _MIN_TURN = math.sin(math.radians(5.0))   # two bends closer than this in direction are parallel
@@ -85,17 +86,17 @@ def samples(segment, pieces: int = 16) -> List[Point]:
     return [tuple(segment.point_at(t0 + (t1 - t0) * k / pieces)) for k in range(pieces + 1)]
 
 
-def find_reliefs(result: topo.Result) -> List[CornerRelief]:
+def find_reliefs(flat: FlatSheet) -> List[CornerRelief]:
     """
     Every corner where two bends of a part meet, with the relief drawn there.
     The bends must have been read (`detect_flat(features="all")` or "bending").
 
     Two bends make a corner when, going around the outline, the end of one comes
     right after the end of the other and their lines meet beyond both. Does not
-    change `result`.
+    change `flat`.
     """
     found = []
-    for cluster in result.clusters:
+    for cluster in flat.clusters:
         segments, _ = ring(cluster)
         ends = sorted((end for bend in cluster.features("bending_lines")
                        for end in bend_ends(bend, segments)), key=lambda e: (e.index, e.along))

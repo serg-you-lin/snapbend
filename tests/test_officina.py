@@ -15,7 +15,7 @@ from pathlib import Path
 import snapbend
 from snapbend import Bend, BentProfile, Calibration, SheetThicknessTable
 from snapbend.rules.officina import officina_folder, set_officina
-from snapbend.rules.read_section import _SHEET_TABLE
+from snapbend.drawing.read_section import _SHEET_TABLE
 
 
 @contextmanager
@@ -84,7 +84,7 @@ class TestZeroConfig(unittest.TestCase):
     def test_piega_senza_officina(self):
         flat = BentProfile(flanges=[50, 80, 50], bends=[Bend(angle=90), Bend(angle=90)],
                            thickness=2, width=300).develop()
-        self.assertTrue(flat.entities)
+        self.assertTrue(flat.is_valid)
         self.assertTrue(SheetThicknessTable.load().thicknesses_mm)
 
 

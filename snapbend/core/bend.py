@@ -61,12 +61,17 @@ motore.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-from ..model.geometry import FlatGeometry, swap_xy, _check_orientation
+import topo
+
+from ..flat.build import flat_from_segments
+from ..flat.sheet import FlatSheet
+from ..model.bend_result import BendResult
+from ..model.sheet import Sheet
 from ..rules.deduction import centerline_to_external_flange
-from .sheet import Sheet
+from .orientation import check_orientation, swap_xy
 
 # Fattori K indicativi per materiale, rapporto raggio/spessore "standard"
 # (R ≈ T) — dalla tabella di riferimento in COME_FUNZIONA.md. Usati SOLO
@@ -167,40 +172,6 @@ class Bend:
 
 
 @dataclass
-class BendResult:
-    """Esito del calcolo di UNA piega dentro `BentProfile.develop()` (o di
-    una faccetta di `Cone`/`Cylinder` sfaccettati, MAP.md D45).
-
-    Una per piega, interrogabile (skill 'interrogabilità per comprensione'):
-    invece di spargere i numeri in liste parallele dentro `meta`, ogni piega
-    porta il suo risultato e dice da dove viene.
-    """
-    angle:          float                   # gradi di rotazione da piatto
-    cava:           Optional[float]          # apertura V usata (data o da tabella)
-    deduction:      float                    # accorciamento a mezzeria tolto per questa piega (BentProfile) — 0 per Cone/Cylinder, lì niente si sottrae
-    setback:        float                    # quanto ogni flangia adiacente perde: deduction/2 (BentProfile) — 0 per Cone/Cylinder
-    rule:           str                      # "misurato" | "k_materiale" | "din6935" | "inside_sum" | "esplicito" (facet_k_factor dato a mano)
-    source:         str                      # provenienza del numero, in chiaro
-    fallback:       bool            = False  # True se c'erano misurati per lo spessore ma non per questa combinazione
-    k_factor:       Optional[float]  = None  # il fattore K usato (None per "misurato" / "inside_sum")
-    bend_allowance: float           = 0.0    # BentProfile: sempre 0 (linea di piega unica all'apice). Cone/Cylinder sfaccettati: il materiale AGGIUNTO da questa faccetta
-    position:       Optional[float]  = None  # BentProfile: dove sta la linea di piega lungo lo sviluppo (u, da 0 al bordo libero della prima flangia). None per Cone/Cylinder
-    radius:         Optional[float]  = None  # inner radius used (None for "misurato": a measured deduction has none)
-
-    def to_dict(self) -> dict:
-        return {
-            "angle": self.angle,
-            "cava": self.cava,
-            "deduction": round(self.deduction, 4),
-            "setback": round(self.setback, 4),
-            "rule": self.rule,
-            "source": self.source,
-            "fallback": self.fallback,
-            "k_factor": self.k_factor,
-        }
-
-
-@dataclass
 class FlatFlange:
     """Una flangia di `BentProfile` sullo sviluppo (MAP.md D72).
 
@@ -257,7 +228,7 @@ class FlatFlange:
 
 def develop_chain(
     flanges: List[float], bends: List[Bend], *,
-    thickness: float, calibration, material: str,
+    thickness: float, calibration, material: Optional[str],
 ) -> Tuple[List[BendResult], List[FlatFlange]]:
     """
     A row of flanges (centerline lengths) joined by bends, laid flat: the
@@ -344,7 +315,7 @@ class BentProfile(Sheet):
     material:     sceglie quale riga di `k_per_materiale` usare nella
                   calibrazione (es. "acciaio", "inox", "alluminio"). Se la
                   calibrazione non ha un K per quel materiale, si stima
-                  DIN 6935. Default "acciaio".
+                  DIN 6935. Se la calibrazione ha K per materiale, va detto.
     calibration:  Calibration | nome str. Porta i dati di calcolo (tabella
                   cave, K per materiale, valori misurati) — MAP.md D33.
                   Default "default" = K da manuale + tabella cave standard,
@@ -365,55 +336,37 @@ class BentProfile(Sheet):
     orientation: str = "horizontal"
     label: str = "bent_profile"
 
-    def develop(self) -> FlatGeometry:
+    def develop(self) -> FlatSheet:
         if len(self.flanges) < 2:
             raise ValueError("servono almeno 2 flange.")
-        if self.thickness <= 0:
-            raise ValueError("thickness deve essere maggiore di zero.")
+        self.known_thickness("BentProfile")
         if self.width <= 0:
             raise ValueError("width deve essere maggiore di zero.")
-        _check_orientation(self.orientation)
+        check_orientation(self.orientation)
 
         results, flat_flanges = develop_chain(
             self.flanges, self.bends, thickness=self.thickness,
-            calibration=self._resolved_calibration(), material=self.material)
+            calibration=self.resolved_calibration(), material=self.material)
         total_length = flat_flanges[-1].end
 
-        entities = [{
-            "type": "polygon",
-            "points": [
-                (0.0, 0.0), (total_length, 0.0),
-                (total_length, self.width), (0.0, self.width),
-            ],
-            "role": "outer",
-        }]
-        for bend in results:
-            entities.append({
-                "type": "line",
-                "start": (bend.position, 0.0), "end": (bend.position, self.width),
-                "role": "bending",
-            })
-
+        outer = topo.geometry.rectangle(total_length, self.width, center=(total_length / 2.0, self.width / 2.0))
+        bend_lines = [topo.primitives.LineSeg(start=(b.position, 0.0), end=(b.position, self.width)) for b in results]
         if self.orientation == "vertical":
-            entities = swap_xy(entities)
+            outer = swap_xy(outer)
+            bend_lines = swap_xy(bend_lines)
 
         meta = {
             "flanges": list(self.flanges),
-            "thickness": self.thickness,
             "width": self.width,
-            "material": self.material,
             "total_length": total_length,
-            **self._order_meta(),
         }
-
-        return FlatGeometry(entities=entities, label=self.label, meta=meta,
-                            bends=results, flanges=flat_flanges)
+        return flat_from_segments(self, outer, bend_lines, results, meta=meta, flanges=flat_flanges)
 
 
 def resolve_facet_bend(
     calibration, thickness: float, angle_deg: float,
     explicit_radius: Optional[float], explicit_k: Optional[float],
-    material: str,
+    material: Optional[str],
 ):
     """
     Risolve raggio e K per UNA piega a faccette di `Cone`/`Cylinder` dalla

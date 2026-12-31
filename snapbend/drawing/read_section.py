@@ -1,7 +1,7 @@
 """
-snapbend/rules/read_section.py
-------------------------------
-Read a 2D section outline (lines + arcs, forge-neutral schema) and decide
+snapbend/drawing/read_section.py
+--------------------------------
+Read a 2D section outline (topo primitives: lines and arcs) and decide
 whether it is bent sheet metal, then recover the parameters the flat-length
 engine needs.
 
@@ -48,7 +48,10 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
-from .officina import officina_file
+
+import topo
+
+from ..rules.officina import officina_file
 
 _TOL = 1e-6
 _SHEET_TABLE = Path(__file__).resolve().parent.parent / "data" / "sheet_thicknesses.json"
@@ -146,35 +149,33 @@ def _sweep_deg(a0: float, a1: float, ccw: bool) -> float:
 class _Edge:
     __slots__ = ("kind", "start", "end", "center", "radius", "a0", "a1", "ccw", "length")
 
-    def __init__(self, entity: dict):
-        self.kind = entity["type"]
+    def __init__(self, segment):
+        self.kind = ("line" if isinstance(segment, topo.primitives.LineSeg) else "circle" if segment.full else "arc")
         if self.kind == "line":
-            self.start = tuple(entity["start"])
-            self.end = tuple(entity["end"])
+            self.start = tuple(segment.start)
+            self.end = tuple(segment.end)
             self.center = self.radius = self.a0 = self.a1 = self.ccw = None
             self.length = _dist(self.start, self.end)
         elif self.kind == "arc":
-            self.center = tuple(entity["center"])
-            self.radius = float(entity["radius"])
-            self.a0 = float(entity["start_angle"])
-            self.a1 = float(entity["end_angle"])
-            self.ccw = bool(entity.get("ccw", True))
+            self.center = tuple(segment.center)
+            self.radius = float(segment.radius)
+            self.a0 = math.degrees(segment.start_angle)
+            self.a1 = math.degrees(segment.end_angle)
+            self.ccw = bool(segment.ccw)
             self.start = _arc_point(self.center, self.radius, self.a0)
             self.end = _arc_point(self.center, self.radius, self.a1)
             self.length = abs(math.radians(_sweep_deg(self.a0, self.a1, self.ccw))) * self.radius
-        elif self.kind == "circle":
+        else:
             # Un giro chiuso, non un arco parziale: niente da camminare in
             # una catena (start ed end coincidono, non un capo/altro capo
             # distinti) - _sweep_deg(0, 360, ...) darebbe 0 per il modulo
             # 360, quindi la lunghezza si calcola diretta (2*pi*raggio),
             # non passando dalla stessa formula sweep-based dell'arco.
-            self.center = tuple(entity["center"])
-            self.radius = float(entity["radius"])
+            self.center = tuple(segment.center)
+            self.radius = float(segment.radius)
             self.a0, self.a1, self.ccw = 0.0, 360.0, True
             self.start = self.end = _arc_point(self.center, self.radius, 0.0)
             self.length = 2.0 * math.pi * self.radius
-        else:
-            raise ValueError(f"unsupported entity type: {self.kind!r}")
 
     def other(self, p: Point) -> Point:
         return self.end if _dist(p, self.start) < _dist(p, self.end) else self.start
@@ -188,11 +189,15 @@ class _Edge:
 # --------------------------------------------------------------------------
 
 def read_section(
-    entities: List[dict],
+    segments: list,
     table: Optional[SheetThicknessTable] = None,
     join_tol: float = 1e-4,
 ) -> SectionReading:
-    edges = [_Edge(e) for e in entities if e.get("type") in ("line", "arc", "circle")]
+    """
+    `segments`: the outline as topo primitives, in any order (`Contour.segments`,
+    `Section.section()`). Curves that are not lines or arcs are not looked at.
+    """
+    edges = [_Edge(s) for s in segments if isinstance(s, (topo.primitives.LineSeg, topo.primitives.CircleSeg))]
     notes: List[str] = []
     # 2, not 3: a tube's top view is only 2 entities (two full concentric
     # circles, no straight cap at all) and is already a complete signal
@@ -211,7 +216,7 @@ def read_section(
     if thickness is not None and not is_sheet:
         notes.append(f"thickness {thickness:.3f} not in sheet-thickness table")
 
-    segments: List[float] = []
+    lengths: List[float] = []
     angles: List[float] = []
     pure_arc_radius: Optional[float] = None
     pure_arc_angle: Optional[float] = None
@@ -219,7 +224,7 @@ def read_section(
     if thickness is not None:
         bends = _bends(edges, thickness)
         try:
-            segments, angles, pure_arc_radius, pure_arc_angle = _recover_centerline(
+            lengths, angles, pure_arc_radius, pure_arc_angle = _recover_centerline(
                 edges, thickness, join_tol
             )
         except _RecoverError as exc:
@@ -227,7 +232,7 @@ def read_section(
             # disegnato insieme, MAP.md D74): si prova a leggerla da una
             # faccia sola, quella che corre intera fra due tappi.
             try:
-                segments, angles = _recover_from_one_face(edges, thickness, join_tol)
+                lengths, angles = _recover_from_one_face(edges, thickness, join_tol)
                 # una piega letta dalla faccia col compagno nascosto (D75)
                 is_bent = is_bent or bool(angles)
                 notes.append(f"profile read from one face; the rest of the outline "
@@ -239,7 +244,7 @@ def read_section(
         is_sheet_metal=bool(is_sheet),
         is_bent=bool(is_bent),
         thickness=thickness,
-        centerline_segments=segments,
+        centerline_segments=lengths,
         angles=angles,
         notes=notes,
         pure_arc_radius=pure_arc_radius,

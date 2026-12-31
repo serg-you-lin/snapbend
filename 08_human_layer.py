@@ -5,7 +5,7 @@ Fase 3.2 (MAP.md D30) — l'API pubblica del layer umano:
 `develop_from_external_flanges()`. Stessa L 100x110s3 di
 `06_external_quotes.py`/`07_compare_calibrations_external.py`, ma qui non
 si vede la conversione a mezzeria: si danno le quote esterne e i `Bend`,
-esce direttamente il `FlatGeometry`.
+esce direttamente il `FlatSheet`.
 
 Richiede topo installato a fianco per il DXF: pip install -e ../dxf-forge
 """

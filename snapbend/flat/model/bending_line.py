@@ -11,9 +11,10 @@ la piega si disegna (`trim_bending_lines`, MAP.md D63). Un tratto con
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Tuple
+from typing import Optional, Tuple
 
 import topo
+from snapbend.model.bend_result import BendResult
 from snapbend.flat.roles import BEND
 from .render import RenderContour
 
@@ -33,6 +34,10 @@ class BendingLine(topo.model.OpenCurve):
     # Tratti con cui la piega si disegna, (start, end) lungo l'asse; vuoto =
     # linea intera. Una piega tratteggiata resta UNA piega (MAP.md D63).
     dashes:     list          = field(default_factory=list)
+
+    # What is known of the bend this stroke belongs to; None on a drawing until
+    # the caller says it (`FlatSheet.set_bends`). Strokes of one bend share it.
+    bend:       Optional[BendResult] = None
 
     def __post_init__(self):
         if self.role == topo.model.ContourRole.UNKNOWN:
@@ -56,4 +61,6 @@ class BendingLine(topo.model.OpenCurve):
         }
         if self.dashes:
             data["dashes"] = [[a, b] for a, b in self.dashes]
+        if self.bend is not None:
+            data["bend"] = self.bend.to_dict()
         return data

@@ -74,7 +74,7 @@ class TestDetectBase(unittest.TestCase):
         hole = self.result.clusters[0].features("holes")[0]
         first = hole.hole_type
 
-        _detect_in_result(self.result, "all")
+        _detect_in_result(self.result.result, "all")
         second = hole.hole_type
 
         self.assertEqual(first, second)

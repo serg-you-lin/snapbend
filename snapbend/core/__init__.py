@@ -1,7 +1,6 @@
 """
 snapbend/core
------------
-Il motore matematico puro: `Cone`, `Cylinder`, `Bend`/`BentProfile`. Zero
-I/O, zero dipendenza da un formato — solo trigonometria che produce un
-`FlatGeometry` (`snapbend.model.geometry`).
+-------------
+The recipes: `Cone`, `Cylinder`, `BentProfile`, `BentPanel`. From parameters to
+a `FlatSheet`; no file is read or written here.
 """

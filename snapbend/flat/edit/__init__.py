@@ -1,8 +1,8 @@
 """
 snapbend/flat/edit/__init__.py
 ------------------------------
-Operations that change a part already read: they take a `Result`, mutate it
-and return it. The reading (`detect.py` and the rest of `snapbend.flat`) never
+Operations that change a flat piece, read or generated: they take a `FlatSheet`,
+mutate it and return it. The reading (`detect.py` and the rest of `snapbend.flat`) never
 imports from here (`tests/test_index.py`). Public names: `snapbend.flat`.
 """
 

@@ -1,9 +1,7 @@
 """
 snapbend/flat/edit/cutouts.py
 -----------------------------
-Holes and inner contours added to a part already read (MAP.md D103). A
-generated part goes through here too: `FlatGeometry.add_hole()` /
-`.add_inner()` record the request, `snapbend.io.dxf.to_topo_result` applies it.
+Holes and inner contours added to a flat piece (MAP.md D103).
 Which ones and where is the caller's choice (MAP.md D101).
 """
 
@@ -16,20 +14,22 @@ import topo
 
 from ..model import Hole, HOLE_TYPE_PLAIN
 from ..roles import HOLE
+from ..sheet import FlatSheet
 from ..topo_gaps import near
 from .common import check_positive, void_items
 
 
-def add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) -> topo.Result:
+def add_hole(flat: FlatSheet, center: Tuple[float, float], diameter: float) -> FlatSheet:
     """
     A round hole added to the part that has `center` on its material. It is a
     `Hole` at any diameter, `source="labeled"`: the caller said so.
 
-    Mutates `result` (`cluster.overlay["holes"]`) and returns it. Raises
-    ValueError, with `result` untouched, if `diameter` is not a finite number > 0,
+    Mutates `flat` (`cluster.overlay["holes"]`) and returns it. Raises
+    ValueError, with `flat` untouched, if `diameter` is not a finite number > 0,
     or the hole is not wholly inside a part, or touches or overlaps another cut.
     A hole on a bend line is accepted.
     """
+    result = flat.result
     check_positive("add_hole", "diameter", diameter)
     x, y = float(center[0]), float(center[1])
     if not (math.isfinite(x) and math.isfinite(y)):
@@ -41,26 +41,21 @@ def add_hole(result: topo.Result, center: Tuple[float, float], diameter: float) 
     )
     cluster = part_around(result, hole, f"add_hole(): the hole at ({x:.3f}, {y:.3f})")
     cluster.add_feature("holes", hole)
-    return result
+    return flat
 
 
-def add_inner(result: topo.Result, contour: Sequence) -> topo.Result:
+def add_inner(flat: FlatSheet, contour: Sequence) -> FlatSheet:
     """
     One closed inner contour added to the part it lies in. `contour` is a list
-    of entities in the schema of `topo.load_geometry` (that of
-    `FlatGeometry.entities`; roles are ignored), or of topo primitives, as
-    `topo.geometry.rectangle` and the like return.
+    of topo primitives, as `topo.geometry.rectangle` and the like return.
 
-    Mutates `result` (`cluster.inners`) and returns it. Raises ValueError, with
-    `result` untouched, if `contour` is not one closed contour, is not wholly
+    Mutates `flat` (`cluster.inners`) and returns it. Raises ValueError, with
+    `flat` untouched, if `contour` is not one closed contour, is not wholly
     inside a part, or touches or overlaps another cut.
     """
+    result = flat.result
     items = list(contour)
-    if items and isinstance(items[0], dict):
-        doc = topo.load_geometry([{**e, "role": None} for e in items])
-    else:
-        doc = topo.load_segments(items)
-    read = topo.heal(doc).faces() if items else None
+    read = topo.heal(topo.load_segments(items)).faces() if items else None
     if read is None or len(read.clusters) != 1 or read.clusters[0].inners or read.loose:
         raise ValueError("add_inner(): not one closed contour.")
     ring = read.clusters[0].outer
@@ -73,7 +68,7 @@ def add_inner(result: topo.Result, contour: Sequence) -> topo.Result:
     except ValueError:
         cluster.inners.pop()     # two contours that were there already are one
         raise
-    return result
+    return flat
 
 
 def part_around(result: topo.Result, ring, what: str, ignore=None) -> topo.Cluster:

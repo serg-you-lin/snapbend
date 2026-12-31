@@ -1,169 +1,64 @@
 """
 snapbend/io/dxf.py
------------------
-Export di un FlatGeometry (snapbend.model.geometry) su file DXF, via topo.
-Unico modulo di `snapbend` che importa topo — e lo fa lazy: se topo non è
-installato, il resto del pacchetto (calcolo dello sviluppo) funziona
-comunque; solo queste funzioni sollevano ImportError.
-
-`FlatGeometry.to_topo_result()`/`.to_dxf()` sono deleghe sottili a queste
-due funzioni: da fuori si continua a chiamare `flat.to_dxf(...)`, il corpo
-vive qui per tenere lo strato `model` pulito da topo.
+------------------
+Writing: a `FlatSheet` to DXF and JSON, from a drawing or from a recipe alike;
+the section view of a bent part, and both on one sheet.
 """
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import replace
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
+
+import topo
 import topo_dxf
 
+from ..flat.part_fields import NOT_AVAILABLE, part_fields
+from ..flat.roles import LAYERS, ROLE_STYLES
+
 if TYPE_CHECKING:
-    from ..model.geometry import FlatGeometry
+    from ..flat.sheet import FlatSheet
     from ..model.section import FlangeQuote, Section
 
 
-def _load_entities(entities: list, source_path: str):
-    """
-    `topo.load_geometry(entities)`, and the entities of type "parabola" it does
-    not know: they go in as `topo.primitives.ParabolaSeg` (MAP.md D112).
-    """
-    import topo
-
-    doc = topo.load_geometry([e for e in entities if e["type"] != "parabola"], source_path=source_path)
-    edges = [edge for e in entities if e["type"] == "parabola"
-             for edge in topo.load_segments(
-                 [topo.primitives.ParabolaSeg(e["vertex"], e["focus"], e["start_param"], e["end_param"])],
-                 role=e.get("role") or "unknown").edges]
-    return replace(doc, edges=[*doc.edges, *edges]) if edges else doc
-
-
-def to_topo_result(flat: "FlatGeometry"):
-    """
-    Traduce `flat` in un Result passando da topo.load_geometry() +
-    snapbend.flat.detect_flat() — stesso contratto di qualsiasi altra
-    sorgente topo (DXF, PDF, ...).
-
-    The role "outer" is not passed on: topo gives an inner the explicit role
-    of the contour around it, so an inner would come out as "outer"; without
-    it the outermost contour is the outer by position (MAP.md D101). The
-    `cutouts` are not read back but added to the result, like on any part
-    (`snapbend.flat.add_hole` / `add_inner`, MAP.md D103).
-    """
-    try:
-        import topo
-    except ImportError as exc:
-        raise ImportError(
-            "FlatGeometry.to_topo_result()/.to_dxf() richiedono il "
-            "pacchetto 'topo' installato a fianco "
-            '(pip install "g-topo[dxf]>=1.2").'
-        ) from exc
-
-    added = {id(e) for cutout in flat.cutouts for e in cutout}
-    doc = _load_entities(
-        [{**e, "role": None} if e.get("role") == "outer" else e
-         for e in flat.entities if id(e) not in added],
-        source_path=flat.label,
-    )
-    from ..flat import add_hole, add_inner, detect_flat
-    result = detect_flat(doc, features="all", label=flat.label)
-    if not result.is_valid:
-        raise ValueError(
-            f"FlatGeometry '{flat.label}' non valido dopo heal(): "
-            + " ".join(result.errors)
-        )
-    for i, cutout in enumerate(flat.cutouts):
-        try:
-            if cutout[0]["role"] == "hole":
-                add_hole(result, cutout[0]["center"], 2.0 * cutout[0]["radius"])
-            else:
-                add_inner(result, cutout)
-        except ValueError as exc:
-            raise ValueError(f"FlatGeometry '{flat.label}': cutouts[{i}]: {exc}") from exc
-    return result
-
-
-def to_dxf(
-    flat: "FlatGeometry",
-    path: str,
-    annotate: bool = True,
-    show_margin_reference: bool = False,
-):
-    """
-    Scrive `flat` su file DXF via topo_dxf.to_dxf() — layer/colori coerenti
-    col resto dell'output topo.
-
-    annotate:               blocco di testo con i valori di `flat.meta`,
-                             layer "Notes" — riferimento in officina, non
-                             fa parte della geometria di taglio
-    show_margin_reference:   default False (opt-in). Se True e c'è un
-                             margine di saldatura, disegna il contorno
-                             completo del foglio pieno (prima del margine)
-                             tratteggiato sul layer "MarginReference" —
-                             solo riferimento, mai geometria di taglio
-    """
-    import topo
-    from ..flat.roles import LAYERS, ROLE_STYLES
-
-    result = to_topo_result(flat)
-    doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False)
-
-    if annotate and flat.meta:
-        _write_meta_block(doc_out, result, flat.label, flat.meta, flat.bends)
-
-    if show_margin_reference and flat.reference_entities:
-        _write_reference_lines(doc_out, flat.reference_entities)
-
+def to_dxf(flat: "FlatSheet", path, annotate: bool = True, show_margin_reference: bool = False):
+    """See `FlatSheet.to_dxf()`. Returns the document written."""
+    doc_out = topo_dxf.to_dxf(flat.result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False)
+    if annotate:
+        boxes = [cluster.outer.bbox for cluster in flat.clusters] or [(0.0, 0.0, 0.0, 0.0)]
+        _write_text_lines(doc_out, _header(flat), max(b[2] for b in boxes) + 30.0, max(b[3] for b in boxes))
+    if show_margin_reference and flat.reference:
+        _write_reference(doc_out, flat.reference)
     doc_out.saveas(path)
     return doc_out
 
 
-def to_json(
-    flat: "FlatGeometry",
-    path: str,
-    grade: Optional[str] = None,
-    quantity: Optional[int] = None,
-    extra=None,
-):
+def to_json(flat: "FlatSheet", path, grade: Optional[str] = None, quantity: Optional[int] = None, extra=None):
     """
-    Scrive su file il JSON del pezzo, dallo stesso Result in memoria che
-    usa `to_dxf` (MAP.md D82) — stesso contenuto di `detect_flat` +
-    `topo.to_json` + `part_fields`.
+    Writes the JSON of the piece: `topo.to_json` with `part_fields`.
 
-    Lo spessore viene da `flat.meta["thickness"]` (se > 0, altrimenti resta
-    "N/D"); `grade` è il grado (es. "S275JR"), non la chiave di
-    calibrazione `material="acciaio"` del generatore, che qui non c'entra.
-    `quantity` è il numero di pezzi INTERI; il JSON scrive `quantity * split`
-    (MAP.md D83): un cono in due metà uguali sono due pezzi da tagliare per
-    ogni cono. Senza `split` in `.meta` (profili, selle) vale 1.
-    `grade` e `quantity` non dati si prendono da `meta["grade"]` e
-    `meta["quantity"]` del generatore (MAP.md D96); dati qui, vincono.
-    `extra`: come in `part_fields`, campi in più per pezzo.
+    Thickness, grade and quantity are those of the sheet, "N/D" when nobody said
+    them; `grade` and `quantity` given here win. `quantity` counts WHOLE parts and
+    is written times `meta["split"]` (MAP.md D83): a cone in two equal halves is
+    two pieces to cut for each cone. `extra`: more fields for each part, as in
+    `part_fields`.
 
     The header opens with `"generator": "snapbend"` (MAP.md D109): who wrote
     the file is snapbend's to say, `source_format` stays topo's.
     """
-    import json
-
-    import topo
-    from ..flat.part_fields import NOT_AVAILABLE, part_fields
-
-    meta = flat.meta or {}
-    if grade is None:
-        grade = meta.get("grade")
-    if quantity is None:
-        quantity = meta.get("quantity", 1)
-    result = to_topo_result(flat)
-    thickness = meta.get("thickness") or 0.0
+    flat.check_quantity()
+    grade = grade if grade is not None else flat.grade
     fields = part_fields(
         grade=grade if grade is not None else NOT_AVAILABLE,
-        thickness_mm=thickness if thickness > 0 else NOT_AVAILABLE,
-        quantity=quantity * (meta.get("split") or 1), extra=extra,
+        thickness_mm=flat.thickness if flat.thickness is not None else NOT_AVAILABLE,
+        quantity=(quantity if quantity is not None else flat.quantity) * (flat.meta.get("split") or 1),
+        extra=extra,
     )
-    data = {"generator": "snapbend", **json.loads(topo.to_json(result, extra=fields))}
+    data = {"generator": "snapbend", **json.loads(topo.to_json(flat.result, extra=fields))}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    return result
 
 
 def write_section_dxf(
@@ -188,26 +83,24 @@ def write_section_dxf(
     ambiguo da che faccia è presa una quota, perché quando non lo è si
     vede scritto.
     """
-    import topo
-    from ..flat.roles import LAYERS, ROLE_STYLES
-
-    flat = section.section()
-    result = to_topo_result(flat)
+    # a view, not a flat piece: read by topo alone
+    result = topo.heal(topo.load_segments(section.section()), label=section.name()).faces()
     doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False)
 
     _write_flange_quotes(doc_out, quotes, section.thickness, quote_clearance)
 
-    if annotate and flat.meta:
-        _write_meta_block(doc_out, result, flat.label, flat.meta, flat.bends)
+    if annotate:
+        box = result.clusters[0].outer.bbox
+        _write_text_lines(doc_out, _text_lines(section.name(), section.meta), box[2] + 30.0, box[3])
 
     doc_out.saveas(path)
     return doc_out
 
 
 def write_part_dxf(
-    flat: "FlatGeometry",
+    flat: "FlatSheet",
     path: str,
-    section_flat: Optional["FlatGeometry"] = None,
+    section: Optional[list] = None,
     quotes: Optional[List["FlangeQuote"]] = None,
     thickness: Optional[float] = None,
     include_header: bool = False,
@@ -220,12 +113,11 @@ def write_part_dxf(
     gestire per qualunque combinazione di livelli:
 
       1. taglio          (`flat`, sempre — via topo, come `to_dxf()`)
-      2. vista in sezione (se `section_flat` è dato — SOLO riferimento:
+      2. vista in sezione (se `section` è dato — SOLO riferimento:
                            linee/archi disegnati diretti, non passa da
                            topo/snapbend.flat.detect_flat, per non farla scambiare
                            per una seconda parte da tagliare)
-      3. header           (se `include_header`: il blocco note di `flat.meta`
-                           + `flat.bends` — gli angoli di piega, una riga
+      3. header           (se `include_header`: il blocco note di `to_dxf` — gli angoli di piega, una riga
                            sola se sono tutti uguali)
 
     Ogni livello incluso si piazza sotto al precedente di
@@ -233,17 +125,14 @@ def write_part_dxf(
     del taglio — chiamata da `human_layer.export_part()`, non pensata per
     essere usata da sola.
     """
-    import topo
-    from ..flat.roles import LAYERS, ROLE_STYLES
-
-    result = to_topo_result(flat)
+    result = flat.result
     # Verde SCURO per il layer "SectionView", deliberatamente diverso dal
     # verde di OuterContour (color 3, la sagoma da tagliare): la vista in
     # sezione è solo riferimento, non va scambiata per la parte vera.
     # Un RoleStyle (topo D37, D128) fa creare/colorare il layer a
     # topo_dxf.to_dxf() stesso — non serve farlo a mano dopo su doc_out.
     role_styles = dict(ROLE_STYLES)
-    if section_flat is not None:
+    if section is not None:
         role_styles["SectionView"] = topo.RoleStyle(color=(0, 100, 0))
     doc_out = topo_dxf.to_dxf(result, role_styles=role_styles, layers=LAYERS, allow_invalid=False)
 
@@ -251,11 +140,12 @@ def write_part_dxf(
     x0 = cut_bbox[0]
     y_cursor = cut_bbox[1] - margin
 
-    if section_flat is not None:
-        sec_bbox = _entities_bbox(section_flat.entities)
+    if section is not None:
+        sec_bbox = topo.Contour.from_segments(section, topo.model.ContourRole.OUTER).bbox
         dx = x0 - sec_bbox[0]
         dy = y_cursor - sec_bbox[3]
-        _write_section_view_entities(doc_out, section_flat.entities, dx, dy)
+        # drawn straight on its layer, not a second part to cut; `role_styles` made it
+        _draw(doc_out, [s.translated(dx, dy) for s in section], {"layer": "SectionView"})
         if quotes:
             if thickness is None:
                 raise ValueError("thickness richiesto per disegnare le quote della sezione")
@@ -266,67 +156,24 @@ def write_part_dxf(
             _write_flange_quotes(doc_out, shifted, thickness, quote_clearance)
         y_cursor = (sec_bbox[1] + dy) - margin
 
-    if include_header and flat.meta:
-        _write_text_lines(doc_out, _meta_lines(flat.label, flat.meta, flat.bends), x0, y_cursor)
+    if include_header:
+        _write_text_lines(doc_out, _header(flat), x0, y_cursor)
 
     doc_out.saveas(path)
     return doc_out
 
 
-def _entities_bbox(entities: List[Dict[str, Any]]):
-    """Bbox degli entity grezzi (linee/archi, schema `FlatGeometry.entities`)
-    senza passare da topo. Per gli archi usa il cerchio completo
-    (centro±raggio) invece del solo arco spazzato — conservativo (mai
-    sottostima), sufficiente per non sovrapporsi nello stacking."""
-    xs: List[float] = []
-    ys: List[float] = []
-    for e in entities:
-        if e.get("type") == "line":
-            for p in (e["start"], e["end"]):
-                xs.append(p[0])
-                ys.append(p[1])
-        elif e.get("type") == "arc":
-            cx, cy = e["center"]
-            r = e["radius"]
-            xs += [cx - r, cx + r]
-            ys += [cy - r, cy + r]
-    if not xs:
-        return (0.0, 0.0, 0.0, 0.0)
-    return (min(xs), min(ys), max(xs), max(ys))
-
-
-def _write_section_view_entities(doc_out, entities: List[Dict[str, Any]], dx: float, dy: float,
-                                 layer: str = "SectionView") -> None:
-    """Disegna la vista in sezione come linee/archi diretti, traslati di
-    (dx, dy) — SOLO riferimento, non passa da topo/snapbend.flat.detect_flat: se lo
-    facesse, verrebbe rilevata come una seconda parte da tagliare, che non
-    è (stesso principio di `_write_reference_lines`, qui su un layer
-    pieno invece che tratteggiato perché non è un fantasma del foglio ma
-    un disegno vero da leggere).
-
-    Il layer (verde scuro) è già creato e colorato da `topo_dxf.to_dxf()`
-    via `role_styles` (vedi `write_part_dxf`) — qui si scrive solo la
-    geometria."""
+def _draw(doc_out, segments: list, attribs: Dict[str, Any]) -> None:
+    """Lines and arcs drawn as they are, for reference: never a part to cut."""
     msp = doc_out.modelspace()
-    attribs = {"layer": layer}
-    for entity in entities:
-        kind = entity.get("type")
-        if kind == "line":
-            msp.add_line(
-                (entity["start"][0] + dx, entity["start"][1] + dy),
-                (entity["end"][0] + dx, entity["end"][1] + dy),
-                dxfattribs=attribs,
-            )
-        elif kind == "arc":
-            ccw = entity.get("ccw", True)
-            start, end = entity["start_angle"], entity["end_angle"]
-            if not ccw:
-                start, end = end, start
-            cx, cy = entity["center"]
-            msp.add_arc(
-                center=(cx + dx, cy + dy), radius=entity["radius"],
-                start_angle=start, end_angle=end, dxfattribs=attribs,
-            )
+    for s in segments:
+        if isinstance(s, topo.primitives.LineSeg):
+            msp.add_line(s.start, s.end, dxfattribs=attribs)
+            continue
+        start, end = math.degrees(s.start_angle), math.degrees(s.end_angle)
+        if not s.ccw:
+            start, end = end, start
+        msp.add_arc(center=s.center, radius=s.radius, start_angle=start, end_angle=end, dxfattribs=attribs)
 
 
 def _write_flange_quotes(doc_out, quotes: List["FlangeQuote"], thickness: float, clearance: float) -> None:
@@ -366,14 +213,19 @@ def _write_flange_quotes(doc_out, quotes: List["FlangeQuote"], thickness: float,
 # Annotazione — solo testo/linee di riferimento, mai geometria di taglio
 # ---------------------------------------------------------------------------
 
-def _meta_lines(label: str, meta: Dict[str, Any], bends: Optional[List[Any]] = None) -> List[str]:
-    lines = [label.upper() or "SVILUPPO"] + [
+def _header(flat: "FlatSheet") -> List[str]:
+    """What is known of the piece; nothing at all if nobody said anything."""
+    drawn = {id(line.bend) for line in flat.bending_lines}
+    bends = [b for b in flat.bends if id(b) in drawn]
+    data = {**flat.sheet_data(), **flat.meta}
+    return _text_lines(flat.label, data) + (_bend_lines(bends) if bends else []) if data or bends else []
+
+
+def _text_lines(label: str, data: Dict[str, Any]) -> List[str]:
+    return [label.upper() or "SVILUPPO"] + [
         f"{key} = {value:.3f}" if isinstance(value, float) else f"{key} = {value}"
-        for key, value in meta.items()
+        for key, value in data.items()
     ]
-    if bends:
-        lines += _bend_lines(bends)
-    return lines
 
 
 def _bend_lines(bends: List[Any]) -> List[str]:
@@ -400,6 +252,8 @@ def _bend_lines(bends: List[Any]) -> List[str]:
 
 
 def _write_text_lines(doc_out, lines: List[str], x0: float, y0: float, layer: str = "Notes") -> None:
+    if not lines:
+        return
     msp = doc_out.modelspace()
     if layer not in doc_out.layers:
         doc_out.layers.new(layer)
@@ -415,47 +269,13 @@ def _write_text_lines(doc_out, lines: List[str], x0: float, y0: float, layer: st
         entity.set_placement((x0, y0 - i * 8.0))
 
 
-def _write_meta_block(doc_out, result, label: str, meta: Dict[str, Any],
-                      bends: Optional[List[Any]] = None) -> None:
-    bbox = result.clusters[0].outer.bbox if result.clusters else (0.0, 0.0, 0.0, 0.0)
-    x0 = bbox[2] + 30.0
-    y0 = bbox[3]
-    _write_text_lines(doc_out, _meta_lines(label, meta, bends), x0, y0)
-
-
-def _write_reference_lines(doc_out, reference_entities: List[Dict[str, Any]]) -> None:
-    """
-    Disegna il contorno PIENO (prima del margine) — non solo due lati
-    sciolti: linee, polilinee e archi, così il contorno tratteggiato si
-    richiude/collega intorno alla geometria di taglio reale, invece di
-    lasciare due segmenti staccati.
-    """
-    msp = doc_out.modelspace()
+def _write_reference(doc_out, segments: list) -> None:
+    """The whole outline before the margin, dashed around the one to cut."""
     layer = "MarginReference"
-
     if "DASHED" not in doc_out.linetypes:
         doc_out.linetypes.new("DASHED", dxfattribs={
             "description": "Dashed __ __ __", "pattern": "A,.5,-.25",
         })
     if layer not in doc_out.layers:
         doc_out.layers.new(layer, dxfattribs={"color": 8, "linetype": "DASHED"})
-
-    attribs = {"layer": layer, "linetype": "DASHED", "color": 8}
-
-    for entity in reference_entities:
-        kind = entity.get("type")
-        if kind == "line":
-            msp.add_line(entity["start"], entity["end"], dxfattribs=attribs)
-        elif kind == "polygon":
-            msp.add_lwpolyline(entity["points"], close=True, dxfattribs=attribs)
-        elif kind == "circle":
-            msp.add_circle(entity["center"], entity["radius"], dxfattribs=attribs)
-        elif kind == "arc":
-            ccw = entity.get("ccw", True)
-            start, end = entity["start_angle"], entity["end_angle"]
-            if not ccw:
-                start, end = end, start
-            msp.add_arc(
-                center=entity["center"], radius=entity["radius"],
-                start_angle=start, end_angle=end, dxfattribs=attribs,
-            )
+    _draw(doc_out, segments, {"layer": layer, "linetype": "DASHED", "color": 8})

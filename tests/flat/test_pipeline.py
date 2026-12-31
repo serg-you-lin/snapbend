@@ -154,7 +154,7 @@ class TestPipelineDetectIdempotency(unittest.TestCase):
 
         # le lane girate due volte sullo stesso Result: `detect_flat(doc)` rifà heal,
         # l'idempotenza si prova sul passo interno
-        _detect_in_result(result, "all")
+        _detect_in_result(result.result, "all")
 
         after = get_custom(result, "bending_lines")
 

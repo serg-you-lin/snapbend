@@ -1,9 +1,10 @@
 """
-snapbend/core/relief.py
------------------------
+snapbend/model/relief.py
+------------------------
 Corner reliefs of a `BentPanel` (MAP.md D105): the cut where two bend lines
 meet, so that neither wall is held by the bend of the other. `Relief` is the
-abstract shape; round, square and oblong are its three forms. Pure math.
+abstract shape; round, square and oblong are its three forms. The border is
+made of topo primitives.
 """
 
 from __future__ import annotations
@@ -11,7 +12,10 @@ from __future__ import annotations
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Optional, Tuple
+
+import topo
+
 
 Point = Tuple[float, float]
 _EPS = 1e-9
@@ -78,12 +82,12 @@ class ReliefCorner:
 class ReliefCut:
     """
     start, end:         where the cut leaves the edge of wall `a` and meets that of `b`
-    entities:           the cut from `start` to `end` (schema of `FlatGeometry.entities`)
+    border:             the cut from `start` to `end`, topo primitives
     bend_a_end, bend_b_start: where the two bend lines now stop
     """
     start: Point
     end: Point
-    entities: List[Dict[str, Any]]
+    border: list
     bend_a_end: Point
     bend_b_start: Point
 
@@ -102,7 +106,7 @@ class Relief(ABC):
     def _exit(self, corner: ReliefCorner, p: Point, direction: Point) -> Point: ...
 
     @abstractmethod
-    def _border(self, corner: ReliefCorner, start: Point, end: Point) -> List[Dict[str, Any]]: ...
+    def _border(self, corner: ReliefCorner, start: Point, end: Point) -> list: ...
 
     def cut(self, corner: ReliefCorner) -> ReliefCut:
         """Raises ValueError if the size given does not free both walls."""
@@ -112,7 +116,7 @@ class Relief(ABC):
         start = self._exit(corner, corner.foot_a, corner.out_a)
         end = self._exit(corner, corner.foot_b, corner.out_b)
         return ReliefCut(
-            start=start, end=end, entities=self._border(corner, start, end),
+            start=start, end=end, border=self._border(corner, start, end),
             bend_a_end=self._exit(corner, corner.crossing, corner.bend_a),
             bend_b_start=self._exit(corner, corner.crossing, corner.bend_b))
 
@@ -149,11 +153,11 @@ class RoundRelief(Relief):
 
     def _border(self, corner, start, end):
         def angle(p: Point) -> float:
-            return math.degrees(math.atan2(p[1] - corner.crossing[1], p[0] - corner.crossing[0]))
+            return math.atan2(p[1] - corner.crossing[1], p[0] - corner.crossing[0])
         first = angle(start)
         # clockwise: the material stays on the left of the outline
-        return [{"type": "arc", "center": corner.crossing, "radius": self._radius(corner),
-                 "start_angle": first, "end_angle": first - (first - angle(end)) % 360.0, "ccw": False}]
+        return [topo.primitives.CircleSeg(center=corner.crossing, radius=self._radius(corner), start_angle=first,
+                          end_angle=first - (first - angle(end)) % math.tau, ccw=False)]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -204,7 +208,7 @@ class SquareRelief(Relief):
             del points[1]
         if abs(self._offsets(corner, minus(end, corner.crossing))[0] + half) < 1e-6:
             del points[-2]
-        return [{"type": "line", "start": p, "end": q} for p, q in zip(points, points[1:])]
+        return [topo.primitives.LineSeg(start=p, end=q) for p, q in zip(points, points[1:])]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -265,7 +269,6 @@ class OblongRelief(Relief):
     def _border(self, corner, start, end):
         # across² = c · along: the focus is c / 4 from the tip, the parameter is `across`
         tip = along(corner.crossing, corner.outward, -self._depth(corner))
-        return [{"type": "parabola", "vertex": tip,
-                 "focus": along(tip, corner.outward, self._opening(corner) / 4.0),
-                 "start_param": self._from_tip(corner, start)[1],
-                 "end_param": self._from_tip(corner, end)[1]}]
+        return [topo.primitives.ParabolaSeg(vertex=tip, focus=along(tip, corner.outward, self._opening(corner) / 4.0),
+                            start_param=self._from_tip(corner, start)[1],
+                            end_param=self._from_tip(corner, end)[1])]

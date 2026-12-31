@@ -3,16 +3,14 @@ tests/flat/test_pipeline_api.py
 -------------------------------
 (arrivato da topo tests/unit/test_pipeline_api.py, topo MAP.md D88)
 Copre la superficie API introdotta in Fase 3 (MAP.md D2, D3):
-  - detect_flat(doc, features="all") -> Result
-  - detect_flat(result) ritorna il Result
+  - detect_flat(doc, features="all") -> FlatSheet
 """
 
 import unittest
 import ezdxf
 
-import topo
 import topo_dxf
-from snapbend.flat import detect_flat, describe_features, ALL_FEATURES
+from snapbend.flat import FlatSheet, detect_flat, describe_features, ALL_FEATURES
 
 
 def _square_doc(side: float = 100.0):
@@ -26,14 +24,14 @@ def _square_doc(side: float = 100.0):
 
 class TestPipelineApi(unittest.TestCase):
 
-    def test_detect_flat_prende_il_documento_e_ritorna_un_result(self):
+    def test_detect_flat_prende_il_documento_e_ritorna_un_flat_sheet(self):
         r = detect_flat(_square_doc(), features="all", label="X")
-        self.assertIsInstance(r, topo.Result)
+        self.assertIsInstance(r, FlatSheet)
         self.assertTrue(r.is_valid)
         self.assertEqual(len(r.clusters), 1)
         self.assertEqual(r.clusters[0].label, "X")      # le opzioni di heal passano
 
-    def test_documento_non_valido_torna_comunque_un_result(self):
+    def test_documento_non_valido_torna_comunque_un_flat_sheet(self):
         # 3 lati di un quadrato: nessun contorno chiuso -> non valido, le lane non girano
         d = ezdxf.new("R2010")
         msp = d.modelspace()
@@ -41,7 +39,7 @@ class TestPipelineApi(unittest.TestCase):
             msp.add_line(a, b)
         doc = topo_dxf.document_from_msp(msp)
         r = detect_flat(doc, features="all")
-        self.assertIsInstance(r, topo.Result)
+        self.assertIsInstance(r, FlatSheet)
         self.assertFalse(r.is_valid)
         self.assertTrue(r.errors)
 

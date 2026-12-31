@@ -19,6 +19,7 @@ from typing import Callable, List, Optional, Union
 import topo
 
 from ..model import BendingLine
+from ..sheet import FlatSheet
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ def cut_bend(bend: BendingLine, ring: list, keep: str) -> List[BendingLine]:
                                 length=math.dist(p.start, p.end), dashes=[]) for p in pieces]
 
 
-def clip_bending_lines(result: topo.Result) -> topo.Result:
+def clip_bending_lines(flat: FlatSheet) -> FlatSheet:
     """
     Ogni `BendingLine` ridotta alla parte che sta dentro l'outer attuale del
     suo cluster: dopo che il chiamante ha tolto materiale dall'outer (una
@@ -66,8 +67,9 @@ def clip_bending_lines(result: topo.Result) -> topo.Result:
     persi, o `bend-removed`). I tratteggi (`dashes`) di una piega cambiata si
     azzerano: si rifanno con `trim_bending_lines`.
 
-    Muta `result` in-place (`bending_lines` dei cluster) e lo ritorna.
+    Muta `flat` in-place (`bending_lines` dei cluster) e lo ritorna.
     """
+    result = flat.result
     for cluster in result.clusters:
         lines = cluster.features("bending_lines")
         if not lines:
@@ -92,11 +94,11 @@ def clip_bending_lines(result: topo.Result) -> topo.Result:
                     points=[bl.start, bl.end],
                 ))
         cluster.overlay.attach("bending_lines", kept)
-    return result
+    return flat
 
 
-def trim_bending_lines(result: topo.Result,
-                       pattern: Union[DashPattern, DashRule]) -> topo.Result:
+def trim_bending_lines(flat: FlatSheet,
+                       pattern: Union[DashPattern, DashRule]) -> FlatSheet:
     """
     Tratteggia ogni `BendingLine` di `result` con `pattern`: le stesse misure
     per tutte, o una regola che le sceglie piega per piega (per esempio dalla
@@ -104,8 +106,9 @@ def trim_bending_lines(result: topo.Result,
     ripeterlo lo sostituisce, non lo somma. Una piega che i tratti coprono
     tutta, o per cui la regola dà None, resta intera (`dashes` vuoto).
 
-    Muta `result` in-place (`BendingLine.dashes`) e lo ritorna.
+    Muta `flat` in-place (`BendingLine.dashes`) e lo ritorna.
     """
+    result = flat.result
     rule = pattern if callable(pattern) else (lambda _bl: pattern)
     for cluster in result.clusters:
         for bl in cluster.features("bending_lines"):
@@ -113,4 +116,4 @@ def trim_bending_lines(result: topo.Result,
             dashes = [] if p is None else topo.geometry.dash_line(bl.start, bl.end, p.head, p.tail,
                                                     middle=p.middle, n_middle=p.n_middle)
             bl.dashes = dashes if len(dashes) > 1 else []
-    return result
+    return flat

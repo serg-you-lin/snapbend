@@ -9,14 +9,16 @@
 > can be read and evaluated; it is not open source. Want to use it? Ask —
 > open an issue or reach out.
 
-Pure math engine for flat patterns of sheet-metal parts: **wrapped shapes**
+Engine for flat patterns of sheet-metal parts: **wrapped shapes**
 (cone, cylinder) and **press-brake bent profiles** (an L bracket, a U channel, a
 Z, an omega…).
 
-`.develop()` has **no dependencies**: it does trigonometry and returns a
-`FlatGeometry` — plain Python data (a list of geometric entities in a neutral
-schema + computed values). No DXF, no topo. Only `.to_dxf()` touches
-[topo](https://github.com/serg-you-lin/topo), and only if you call it.
+`.develop()` returns a `FlatSheet`, the flat piece: its geometry (a
+[topo](https://github.com/serg-you-lin/topo) `Result`), its bends and the computed
+values. A flat piece **read from a cutting file** (`snapbend.flat.detect_flat`) is
+the same object: holes, chamfers, reliefs, longer flanges and the export to DXF and
+JSON work the same way on both. What the drawing does not say (thickness,
+material, bend angle) is `None` until you say it; snapbend never makes it up.
 
 ```python
 from snapbend import Cone, Cylinder
@@ -34,12 +36,8 @@ flat.to_dxf("cylinder.dxf")
 pip install -e .
 ```
 
-`.develop()` works immediately, with nothing else. For `.to_dxf()` and `snapbend.flat` you also need
-[topo](https://github.com/serg-you-lin/topo) 1.2 or later, on PyPI as `g-topo`:
-
-```
-pip install "g-topo[dxf]>=1.2"
-```
+It brings [topo](https://github.com/serg-you-lin/topo) with it (1.2 or later, on PyPI
+as `g-topo`).
 
 ## The conventions that matter
 
@@ -173,14 +171,12 @@ variable, no setup (MAP D61). The two built-in calibrations are `default` and `i
 in a script, and snapbend reads `<officina>/calibrations/<name>.json` and
 `<officina>/sheet_thicknesses.json` before the built-in ones (MAP D60).
 
-## The neutral contract with topo
+## On top of topo
 
-`FlatGeometry.entities` is in the same schema `topo.load_geometry()` accepts —
-it is the neutral contract between the two projects. `snapbend` never imports topo
-for the calculation; topo is only needed by `to_dxf()` and by `snapbend.flat`,
-the reading of a flat cutting file on top of `topo.heal()` (holes, countersinks,
-threaded holes, bend lines, engraving). If you do not want to go
-through `to_dxf()`, consume `.entities` / `.meta` / `.bends` directly.
+The geometry is topo's, the meaning is snapbend's: topo says "circle", snapbend
+says "hole to drill". Outlines are made of topo primitives and every flat piece holds a
+`topo.Result` in `flat.result`, for whoever wants to go on with topo. The bend
+formulas (`snapbend.rules`) use no geometry library.
 
 ## Documentation
 

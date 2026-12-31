@@ -1,8 +1,8 @@
 """
 snapbend/core/panel.py
 ----------------------
-`FlatSheet`, an outline with no bends, and `BentPanel`, the same outline with
-walls folded up on its sides: box, tray, lid, octagon (MAP.md D104, D105).
+`BentPanel`, an outline with walls folded up on its sides: box, tray, lid,
+octagon (MAP.md D104, D105).
 
 The panel is a star: a convex base and, on each side, a wall that may end in a
 lip folded inwards. Every bend is at 90°. The coordinates of the flat pattern
@@ -17,46 +17,22 @@ folded part: `x` along the side from its first outer corner, `u` across it as
 from __future__ import annotations
 
 import math
-import warnings
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
-from ..model.geometry import FlatGeometry
+import topo
+
+from ..flat.build import check_outline, flat_from_segments, outline_size, signed_area
+from ..flat.sheet import FlatSheet
+from ..model.bend_result import BendResult
+from ..model.relief import Point, Relief, ReliefCorner, ReliefCut, RoundRelief, along, dot, minus
+from ..model.sheet import Sheet
 from ..rules.deduction import default_radius, external_to_centerline_flange
-from .bend import Bend, BendResult, FlatFlange, develop_chain
-from .relief import Point, Relief, ReliefCorner, ReliefCut, RoundRelief, along, dot, minus
-from .sheet import Sheet
+from .bend import Bend, FlatFlange, develop_chain
 
 _EPS = 1e-9
 _RIGHT = 90.0
 _LIPS = ("mitre", "full", "short")
-
-
-@dataclass(kw_only=True)
-class FlatSheet(Sheet):
-    """A sheet with no bends. `outline`: its corners in order, either way round."""
-    outline: List[Point]
-    label: str = "flat_sheet"
-
-    def _check(self) -> None:
-        if self.thickness <= 0:
-            raise ValueError("thickness must be greater than zero.")
-        if len(self.outline) < 3:
-            raise ValueError("the outline needs at least 3 points.")
-        if abs(_area(self.outline)) < _EPS:
-            raise ValueError("the outline has no area.")
-
-    def _meta(self, points: Sequence[Point]) -> Dict[str, Any]:
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
-        return {"thickness": self.thickness, "material": self.material,
-                "flat_length": max(xs) - min(xs), "flat_width": max(ys) - min(ys),
-                **self._order_meta()}
-
-    def develop(self) -> FlatGeometry:
-        self._check()
-        points = [(float(x), float(y)) for x, y in self.outline]
-        return FlatGeometry(entities=[{"type": "polygon", "points": points, "role": "outer"}],
-                            label=self.label, meta=self._meta(points))
 
 
 @dataclass(kw_only=True)
@@ -107,7 +83,7 @@ class FlatSide:
 
 
 @dataclass(kw_only=True)
-class BentPanel(FlatSheet):
+class BentPanel(Sheet):
     """
     outline: the base, convex, its sides at centerline like the flanges of
              `BentProfile`. With the outside dimensions of a drawing use
@@ -121,9 +97,11 @@ class BentPanel(FlatSheet):
              neighbour; at 0 it is flush with it
     relief:  shape of the corner reliefs, None for a sharp corner
 
-    `develop()` warns (UserWarning, and `flat.warnings`) when two walls or
-    lips would be in the same place on the folded part.
+    `develop()` says in `flat.warnings` (`folded-overlap`) and in the header of
+    the drawing when two walls or lips would be in the same place on the folded
+    part.
     """
+    outline: List[Point]
     sides: List[Optional[PanelSide]]
     gap: float = 0.0
     short_margin: float = 0.0
@@ -138,7 +116,7 @@ class BentPanel(FlatSheet):
         the wall from under the base, the lip from outside the wall."""
         if len(sides) != len(outline):
             raise ValueError(f"{len(outline)} sides of the base, {len(sides)} given in `sides`.")
-        half = math.copysign(thickness / 2.0, _area(outline))
+        half = math.copysign(thickness / 2.0, signed_area(outline))
         center = _offset(outline, [half if side else 0.0 for side in sides])
         return cls(outline=center, thickness=thickness, **options, sides=[
             side and replace(side, flanges=[
@@ -159,9 +137,9 @@ class BentPanel(FlatSheet):
 
     # ------------------------------------------------------------------
 
-    def develop(self) -> FlatGeometry:
-        self._check()
-        outline, sides = list(self.outline), list(self.sides)
+    def develop(self) -> FlatSheet:
+        self.known_thickness("BentPanel")
+        outline, sides = check_outline(self.outline), list(self.sides)
         if len(sides) != len(outline):
             raise ValueError(f"{len(outline)} sides of the base, {len(sides)} given in `sides`.")
         if not any(sides):
@@ -170,7 +148,7 @@ class BentPanel(FlatSheet):
             value = getattr(self, name)
             if not (math.isfinite(value) and value >= 0):
                 raise ValueError(f"{name} must be a finite number >= 0, got {value!r}.")
-        if _area(outline) < 0:
+        if signed_area(outline) < 0:
             outline.reverse()
             sides = [sides[(len(sides) - 2 - k) % len(sides)] for k in range(len(sides))]
         for k, p in enumerate(outline):
@@ -178,14 +156,14 @@ class BentPanel(FlatSheet):
             turn = before[0] * after[1] - before[1] * after[0]
             if turn < 1e-6 * math.hypot(*before) * math.hypot(*after):
                 raise ValueError(f"point {k}: the base must be convex, with no point along a side.")
-        calibration = self._resolved_calibration()
+        calibration = self.resolved_calibration()
         if calibration.data.get("metodo") == "inside_sum":
             raise ValueError("inside_sum has no outer faces, and the corners of a panel need them.")
 
         walls = self._walls(outline, sides, calibration)
         corners = [self._corner(walls[k - 1], walls[k], k) for k in range(len(walls))]
         ring: List[Any] = []
-        bend_lines: List[Tuple[Point, Point]] = []
+        bend_lines: List[topo.primitives.LineSeg] = []
         for k, wall in enumerate(walls):
             here, after = corners[k], corners[(k + 1) % len(walls)]
             ring += here.tokens()
@@ -193,28 +171,25 @@ class BentPanel(FlatSheet):
                 continue
             _check_room(wall, here, after)
             ring += [wall.at(x, u) for x, u in wall.outline()]
-            bend_lines.append((here.bend_b_start, after.bend_a_end))
+            bend_lines.append(topo.primitives.LineSeg(start=here.bend_b_start, end=after.bend_a_end))
             if wall.lip:
                 u = wall.bends[1].position
                 d = u - wall.lip.origin
-                bend_lines.append((wall.at(wall.lip_start(d), u), wall.at(wall.length - wall.lip_end(d), u)))
+                bend_lines.append(topo.primitives.LineSeg(
+                    start=wall.at(wall.lip_start(d), u), end=wall.at(wall.length - wall.lip_end(d), u)))
 
-        entities = _ring_entities(ring)
-        points = [p for p in ring if isinstance(p, tuple)]
-        entities += [{"type": "line", "start": a, "end": b, "role": "bending"} for a, b in bend_lines]
         found = _overlaps(walls, self.thickness)
-        for text in found:
-            warnings.warn(f"{self.label}: {text}", UserWarning, stacklevel=2)
-        meta = self._meta(points)
+        meta = outline_size([p for p in ring if isinstance(p, tuple)])
         if found:
             meta["WARNING"] = "; ".join(found)
         bent = [w for w in walls if w.bent]
-        return FlatGeometry(
-            entities=entities, label=self.label, meta=meta, warnings=found,
-            bends=[b for w in bent for b in w.bends],
+        flat = flat_from_segments(
+            self, _ring_segments(ring), bend_lines, [b for w in bent for b in w.bends], meta=meta,
             sides=[FlatSide(index=w.index, flanges=w.flanges, bends=w.bends,
                             origin=along(w.corner, w.outward, -w.reach),
                             direction=w.direction, outward=w.outward) for w in bent])
+        flat.warnings.extend(topo.Diagnostic("folded-overlap", text) for text in found)
+        return flat
 
     def _walls(self, outline, sides, calibration) -> List["_Wall"]:
         t, n = self.thickness, len(outline)
@@ -279,8 +254,7 @@ class BentPanel(FlatSheet):
             sharp = _meet(foot_a, a.outward, foot_b, b.outward)
             if all(dot(minus(sharp, foot), w.outward) <= _EPS for foot, w in ((foot_a, a), (foot_b, b))):
                 return _Corner(sharp, sharp, [], foot_a, foot_b)
-            path = [{"type": "line", "start": foot_a, "end": crossing},
-                    {"type": "line", "start": crossing, "end": foot_b}]
+            path = [topo.primitives.LineSeg(start=foot_a, end=crossing), topo.primitives.LineSeg(start=crossing, end=foot_b)]
             return _Corner(foot_a, foot_b, path, foot_a, foot_b)
         try:
             return _Corner.of(self.relief.cut(ReliefCorner(
@@ -420,21 +394,22 @@ def _lip_limit(wall: _Wall, other: _Wall, angle: float, least: float,
 class _Corner:
     start: Point
     end: Point
-    entities: List[Dict[str, Any]]
+    border: list
     bend_a_end: Point
     bend_b_start: Point
 
     @classmethod
     def of(cls, cut: ReliefCut) -> "_Corner":
-        return cls(cut.start, cut.end, cut.entities, cut.bend_a_end, cut.bend_b_start)
+        return cls(cut.start, cut.end, cut.border, cut.bend_a_end, cut.bend_b_start)
 
     def tokens(self) -> List[Any]:
         """Points, and between two of them the curve that joins them, if any."""
         out: List[Any] = [self.start]
-        for i, entity in enumerate(self.entities):
-            if entity["type"] != "line":
-                out.append(entity)
-            out.append(entity["end"] if entity["type"] == "line" and i < len(self.entities) - 1 else self.end)
+        for i, piece in enumerate(self.border):
+            line = isinstance(piece, topo.primitives.LineSeg)
+            if not line:
+                out.append(piece)
+            out.append(tuple(piece.end) if line and i < len(self.border) - 1 else self.end)
         return out
 
 
@@ -450,8 +425,8 @@ def _check_room(wall: _Wall, here: _Corner, after: _Corner) -> None:
             raise ValueError(f"side {wall.index}: the corner relief takes the whole height of the wall.")
 
 
-def _ring_entities(ring: List[Any]) -> List[Dict[str, Any]]:
-    """The outer, from points and curves in order; a polygon if it has no curve."""
+def _ring_segments(ring: List[Any]) -> list:
+    """The outer, from points and curves in order."""
     clean: List[Any] = []
     for token in ring:
         if not (isinstance(token, tuple) and clean and isinstance(clean[-1], tuple)
@@ -468,15 +443,13 @@ def _ring_entities(ring: List[Any]) -> List[Dict[str, Any]]:
         return abs(cross) < 1e-9 * math.dist(a, p) * math.dist(p, b) and dot(minus(p, a), minus(b, p)) > 0
 
     clean = [token for k, token in enumerate(clean) if not straight(k)]
-    if all(isinstance(token, tuple) for token in clean):
-        return [{"type": "polygon", "points": clean, "role": "outer"}]
     out = []
     for k, token in enumerate(clean):
         following = clean[(k + 1) % len(clean)]
         if not isinstance(token, tuple):
-            out.append({**token, "role": "outer"})
+            out.append(token)
         elif isinstance(following, tuple):
-            out.append({"type": "line", "start": token, "end": following, "role": "outer"})
+            out.append(topo.primitives.LineSeg(start=token, end=following))
     return out
 
 
@@ -519,17 +492,12 @@ def _shared_area(a: List[Point], b: List[Point]) -> float:
         piece = kept
         if len(piece) < 3:
             return 0.0
-    return abs(_area(piece))
+    return abs(signed_area(piece))
 
 
 # ---------------------------------------------------------------------------
 # Plane geometry
 # ---------------------------------------------------------------------------
-
-def _area(points: Sequence[Point]) -> float:
-    """Signed: positive counter-clockwise."""
-    return sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(points, [*points[1:], points[0]])) / 2.0
-
 
 def _meet(p: Point, d: Point, q: Point, e: Point) -> Point:
     """Where the line through `p` along `d` meets the one through `q` along `e`."""

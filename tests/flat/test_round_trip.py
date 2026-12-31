@@ -24,7 +24,7 @@ class TestRoundTrip(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 first = detect_flat(topo_dxf.load_dxf(str(DRAWINGS / name)), features="all")
                 path = str(Path(folder) / "written.dxf")
-                topo_dxf.to_dxf(first, role_styles=ROLE_STYLES, layers=LAYERS,
+                topo_dxf.to_dxf(first.result, role_styles=ROLE_STYLES, layers=LAYERS,
                                 allow_invalid=False).saveas(path)
                 again = detect_flat(topo_dxf.load_dxf(path, skip_layers=topo_dxf.SKIP_LAYERS),
                                     features="all")

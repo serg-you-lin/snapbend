@@ -2608,3 +2608,31 @@ Federico: "tutto deve essere sheet, è quella la base".
 - Its own function beside `open_bends`: that one adds an inner beside a hole, this
   one changes the outer. Same `BendOpening`, same widths (D116).
 - Tried on the bent drawings in `tests/data/flat`: two of them are in the tests.
+
+### D119 — one flat piece, `FlatSheet`, read or generated (Federico, 31 Dec 2026; reopens D43, D101–D104)
+- snapbend looked like two libraries: a generator with its own dicts and methods, a
+  reading with functions on a topo `Result`, and the same operation written twice.
+  Now `develop()` and `detect_flat()` both return a `FlatSheet`; an operation is one
+  function in `snapbend.flat` that takes it.
+- **`Sheet` is the base of both**: thickness, material, grade, quantity, calibration,
+  all said by the caller. A generator may not know them either (Federico). `None`
+  is "nobody said"; what needs the value raises. The material is no longer
+  "acciaio" by itself: a calibration with a K per material now asks for it.
+- **topo is a dependency** and the recipes draw with its primitives (Federico: "we
+  have it, let's use it"). `FlatGeometry` and its dicts are gone, `read_section` takes
+  topo primitives. Only `rules/`, the bend formulas, knows no geometry library.
+- **No `model/geometry.py`** (Federico: it does not belong there). The mirror is topo's
+  `mirrored`; the checks went beside the recipes that ask them, `core/wrapped.py` and
+  `core/orientation.py`. `polar_point` is no longer public: trigonometry, and nobody used it.
+- **A generated piece goes through the same reading as a drawing**, then gets what
+  only the recipe knows. A wrong hole is refused when it is added, not on export.
+- **The bend carries its data** (`BendingLine.bend`). On a drawing the angle is not
+  known, `set_bends()` says it; it is never taken as 90°. At 30° and 3 mm the right
+  distance of a cut from the bend is 7.04 mm, 90° would say 9.12.
+- **After `change_length`** flanges, sides, sizes in `meta` and the K of a bend on the line
+  are dropped: they were true of the piece before.
+- **Header and JSON for both**, with what is known.
+- Checked: 27 generated cases, same geometry to 1e-6 before and after; the DXF of the
+  numbered scripts, same entities, but for the header text and the margin reference, now
+  lines instead of a polyline. `tests/flat/test_one_sheet.py`: each operation on a
+  generated piece and on the same one written to DXF and read back.

@@ -43,7 +43,15 @@ file).
 - [ ] **Corners of the smooth cone** (MAP.md D102): a line meets an arc there,
   `chamfer_corners` / `round_corners` refuse it. To do when a real case asks.
 - [ ] **`export_part` takes no features** (MAP.md D101, D102): it develops the
-  part inside, so holes and corners cannot be added before it writes.
+  part inside, so holes and corners cannot be added before it writes. It could
+  take a `FlatSheet` (D119).
+- [ ] **The header a CAM reads** (D119): Federico wants data in the export that a CAM
+  can read. Today it is text on the layer `Notes`. Which format, for which CAM: to be
+  said by him.
+- [ ] **Other projects on 0.23** (D119): `detect_flat` returns a `FlatSheet`, no longer
+  a `Result`. Each adapts in its own session: `flat.result` where topo wants a `Result`.
+  trubend-officina: `tests/test_golden_officina.py` reads `flat.entities`, now
+  `[b.start[0] for b in flat.bending_lines]`; tried on a copy, its goldens hold.
 
 ## Openings on the bend line (MAP.md D114)
 

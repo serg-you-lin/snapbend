@@ -21,6 +21,7 @@ import topo
 from topo.tools.strips import Facing, Link, link, open_boundaries
 
 from ..topo_gaps import drop_clusters
+from ..sheet import FlatSheet
 from .common import check_positive
 
 
@@ -175,10 +176,10 @@ def _merge(result: topo.Result, host: int, island: int) -> None:
             thing.cluster_ref = host
 
 
-def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
+def add_tabs(flat: FlatSheet, width: float = 2.0, count: int = 4,
              min_size: float = 1.0,
              points: Optional[Sequence[Tuple[float, float]]] = None,
-             small_to_loose: bool = False) -> topo.Result:
+             small_to_loose: bool = False) -> FlatSheet:
     """
     Tabs between every island and its window (MAP.md D93): an island is a
     cluster that `detect_flat` split off because it lies inside a hole of
@@ -210,10 +211,11 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     closed cuts left between the tabs, inners of the host. Deeper islands
     are merged first.
 
-    Mutates `result` in place and returns it. Raises `ValueError` if `width`
+    Mutates `flat` in place and returns it. Raises `ValueError` if `width`
     or `min_size` is not a finite number (> 0, >= 0) or `count` is not an
     int >= 1.
     """
+    result = flat.result
     check_positive("add_tabs", "width", width)
     if not isinstance(count, int) or count < 1:
         raise ValueError(f"add_tabs(): count must be an int >= 1, got {count!r}")
@@ -296,4 +298,4 @@ def add_tabs(result: topo.Result, width: float = 2.0, count: int = 4,
     for h in changed - gone:
         result.clusters[h].update_tree()
     drop_clusters(result, gone)
-    return result
+    return flat

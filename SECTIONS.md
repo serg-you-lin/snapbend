@@ -24,7 +24,7 @@ esterne di meta' spessore verso l'interno.
 
 ## Come si riconosce "e' lamiera piegata"
 
-Segnale triplo (`snapbend/rules/read_section.py`, `read_section`):
+Segnale triplo (`snapbend/drawing/read_section.py`, `read_section`):
 
 - le facce sono sempre **parallele a distanza costante** -> spessore candidato;
 - quello spessore e' una **lamiera che esiste davvero** (`sheet_thicknesses.json`);

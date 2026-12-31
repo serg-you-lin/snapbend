@@ -11,13 +11,13 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Tuple
 
 import topo
 from shapely.geometry import LineString
 
-from ...rules.deduction import Calibration
 from ..model import BendingLine, Hole
+from ..sheet import FlatSheet
 from ..topo_gaps import TOUCH
 from .common import check_positive, replace_contours, void_items
 from .cutouts import add_inner, part_around
@@ -72,33 +72,28 @@ class NearCut:
     end: Tuple[float, float]
 
 
-def find_near_cuts(result: topo.Result, *, thickness: float,
-                   calibration: Union[Calibration, str] = "default", angle_deg: float = 90.0,
-                   material: str = "acciaio", min_distance: Optional[float] = None) -> List[NearCut]:
+def find_near_cuts(flat: FlatSheet, *, min_distance: Optional[float] = None) -> List[NearCut]:
     """
     Every hole or inner contour nearer than `min_distance` to a bend line of its
-    part. `min_distance=None`: `Calibration.min_cut_distance`, from the thickness,
-    the bend angle and the material (a drawing says none of them). The bends
-    must have been read (`features="all"`). Changes nothing.
+    part. `min_distance=None`: `Calibration.min_cut_distance`, from the sheet and
+    from each bend; a drawing says neither, so set `thickness` and call
+    `FlatSheet.set_bends()`. The bends must have been read (`features="all"`).
+    Changes nothing.
 
     Not listed: a cut that crosses the bend line or lies against it, one beside a stretch of line
     that is already open, a notch of the outer. Raises ValueError on a measure
-    that is not a finite number > 0.
+    that is not a finite number > 0, or not known and needed.
     """
-    check_positive("find_near_cuts", "thickness", thickness)
-    if min_distance is None:
-        if not 0.0 < angle_deg < 180.0:
-            raise ValueError(f"find_near_cuts(): angle_deg must be between 0 and 180, got {angle_deg!r}")
-        min_distance = load_calibration(calibration).min_cut_distance(thickness, angle_deg, material)
-    check_positive("find_near_cuts", "min_distance", min_distance)
+    if min_distance is not None:
+        check_positive("find_near_cuts", "min_distance", min_distance)
     found = []
-    for cluster in result.clusters:
+    for cluster in flat.clusters:
         cuts = [(cut, topo.to_shapely(contour)) for cut, contour in void_items(cluster)]
-        for bend in cluster.features("bending_lines"):
+        for bend in cluster.features("bending_lines") if cuts else []:
             line = LineString([bend.start, bend.end])
             if line.length <= _NOISE:
                 continue
-            band = line.buffer(min_distance, cap_style="flat")
+            band = line.buffer(min_distance or _min_distance(flat, bend), cap_style="flat")
             crossed = [line.intersection(shape) for _, shape in cuts]
             open_spans = [_span(bend, piece) for hit in crossed if hit.length > _NOISE
                           for piece in getattr(hit, "geoms", [hit]) if piece.length > _NOISE]
@@ -113,13 +108,22 @@ def find_near_cuts(result: topo.Result, *, thickness: float,
     return found
 
 
-def open_bends(result: topo.Result, opening: Optional[BendOpening] = None, *, thickness: float,
-               calibration: Union[Calibration, str] = "default", angle_deg: float = 90.0,
-               material: str = "acciaio", min_distance: Optional[float] = None,
-               at: Optional[Sequence[NearCut]] = None, move_touching: bool = False) -> topo.Result:
+def _min_distance(flat: FlatSheet, line: BendingLine) -> float:
+    thickness = flat.known_thickness("find_near_cuts()")
+    bend = line.bend
+    if bend is None:
+        raise ValueError(f"find_near_cuts(): how the bend from ({line.start[0]:.3f}, {line.start[1]:.3f}) to "
+                         f"({line.end[0]:.3f}, {line.end[1]:.3f}) is made is not known: call set_bends(angle) "
+                         "on the sheet, or pass min_distance.")
+    return flat.resolved_calibration().min_cut_distance(
+        thickness, bend.angle, flat.material, cava=bend.cava, radius=bend.radius, k_factor=bend.k_factor)
+
+
+def open_bends(flat: FlatSheet, opening: Optional[BendOpening] = None, *, min_distance: Optional[float] = None,
+               at: Optional[Sequence[NearCut]] = None, move_touching: bool = False) -> FlatSheet:
     """
     `opening` cut on the bend line beside every cut of `find_near_cuts()`, or
-    only beside those in `at` (some of its answer on this same `result`). With
+    only beside those in `at` (some of its answer on this same `flat`). With
     `opening=None`, the default, nothing is cut: each one gives a warning only.
 
     It is as long as the cut beside it, see `BendOpening`; two that would leave
@@ -134,21 +138,20 @@ def open_bends(result: topo.Result, opening: Optional[BendOpening] = None, *, th
     marks drawn on it stay where they are. No room for the move: it stays, with
     `cut-touches-opening`.
 
-    Mutates `result` (`cluster.inners`, the overlay, `warnings`) and returns it.
+    Mutates `flat` (`cluster.inners`, the overlay, `warnings`) and returns it.
     Other warnings: `cut-near-bend` (nothing was asked for),
     `bend-opening-skipped` (it would touch another cut or the border).
-    Raises ValueError, with `result` untouched, on a measure that is not valid.
+    Raises ValueError, with `flat` untouched, on a measure that is not valid, or
+    not known and needed.
     """
-    near = find_near_cuts(result, thickness=thickness, calibration=calibration, angle_deg=angle_deg,
-                          material=material, min_distance=min_distance)
-    if at is not None:
-        near = list(at)
+    result = flat.result
+    near = find_near_cuts(flat, min_distance=min_distance) if at is None else list(at)
     if opening is None:
         result.warnings.extend(topo.Diagnostic(
             "cut-near-bend", f"a cut is {n.distance:.2f} mm from a bend line", points=[n.start, n.end])
             for n in near)
-        return result
-    width = load_calibration(calibration).opening_width(thickness) if opening.width is None else opening.width
+        return flat
+    width = opening_width(flat, opening)
     past = opening.overhang + (width / 2.0 if opening.shape == "stadium" else 0.0)
     near = _without_touching(result, near, width, move_touching)
     for cluster in result.clusters:
@@ -161,14 +164,14 @@ def open_bends(result: topo.Result, opening: Optional[BendOpening] = None, *, th
             for lo, hi in _joined([(a - past, b + past) for a, b in spans], width):
                 contour = _contour(opening.shape, axis, lo, hi, width)
                 try:
-                    add_inner(result, contour)
+                    add_inner(flat, contour)
                 except ValueError as error:
                     result.warnings.append(topo.Diagnostic(
                         "bend-opening-skipped", f"no opening on the bend: {error}",
                         points=[_at(axis, lo), _at(axis, hi)]))
                     continue
                 cut_bends(cluster, contour)
-    return result
+    return flat
 
 
 def cut_bends(cluster: topo.Cluster, ring: list) -> None:
@@ -255,8 +258,11 @@ def _translated(curve, by: Tuple[float, float]):
     return dataclasses.replace(curve, segments=[s.translated(*by) for s in curve.segments], **points)
 
 
-def load_calibration(calibration: Union[Calibration, str]) -> Calibration:
-    return Calibration.load(calibration) if isinstance(calibration, str) else calibration
+def opening_width(flat: FlatSheet, opening: BendOpening) -> float:
+    """That of the opening, or of the calibration for the thickness."""
+    if opening.width is not None:
+        return opening.width
+    return flat.resolved_calibration().opening_width(flat.known_thickness("BendOpening without a width"))
 
 
 def _contour(shape: str, axis: BendingLine, lo: float, hi: float, width: float) -> list:

@@ -1,6 +1,5 @@
 """
 snapbend/model
-------------
-Il dominio: dataclass pure (`FlatGeometry`, `Section`). Nessun I/O, nessun
-formato — solo dati e le trasformazioni geometriche che restano dati.
+--------------
+The domain: `Sheet`, `BendResult`, the reliefs, `Section`.
 """

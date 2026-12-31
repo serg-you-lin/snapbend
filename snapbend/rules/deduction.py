@@ -314,8 +314,13 @@ class Calibration:
         closest = min(known, key=lambda s: abs(float(s) - thickness))
         return float(known[closest])
 
-    def k_for_material(self, material: str) -> Optional[float]:
+    def k_for_material(self, material: Optional[str]) -> Optional[float]:
+        """The shop's K for the material; None if it has none. ValueError if it
+        has some and nobody said the material: one of them would be a guess."""
         table = self._field("k_per_materiale", {}) or {}
+        if table and material is None:
+            raise ValueError(f"calibrazione '{self._field('nome', '?')}': ha un K per materiale "
+                             f"({', '.join(table)}), dai `material`.")
         if material in table:
             return float(table[material])
         return None
@@ -335,15 +340,16 @@ class Calibration:
         return rows[0][1] if thickness < rows[0][0] else rows[-1][1]
 
     def min_cut_distance(self, thickness: float, angle_deg: float = 90.0,
-                         material: str = "acciaio") -> float:
+                         material: Optional[str] = None, *, cava: Optional[float] = None,
+                         radius: Optional[float] = None, k_factor: Optional[float] = None) -> float:
         """How far from the bend line the border of a hole must be for the bend
         not to pull it out of shape: half the bent zone, with the radius and the K
         (or the measured value) of this calibration, plus 2t of flat sheet. The
         2t is shop practice, no norm was found for it (MAP.md D115)."""
-        info = self.deduction_detail(thickness, angle_deg, material=material)
-        radius = info.radius
+        info = self.deduction_detail(thickness, angle_deg, cava, radius, material, k_factor=k_factor)
+        radius = info.radius if info.radius is not None else radius
         if radius is None:      # a measured value names no radius
-            v_opening = self.v_opening_for_thickness(thickness)
+            v_opening = cava or self.v_opening_for_thickness(thickness)
             radius = radius_from_v_opening(v_opening) if v_opening else default_radius(thickness)
         bent = bend_allowance_from_deduction(info.value, radius, thickness, angle_deg)
         return bent / 2.0 + 2.0 * thickness
@@ -380,7 +386,7 @@ class Calibration:
     def centerline_deduction(self, thickness: float, angle_deg: float,
                              cava: Optional[float] = None,
                              radius: Optional[float] = None,
-                             material: str = "acciaio") -> float:
+                             material: Optional[str] = None) -> float:
         """Accorciamento di piega (a mezzeria) — solo il numero. Per la
         provenienza usa `deduction_detail()`."""
         return self.deduction_detail(thickness, angle_deg, cava, radius, material).value
@@ -388,7 +394,7 @@ class Calibration:
     def deduction_detail(self, thickness: float, angle_deg: float,
                          cava: Optional[float] = None,
                          radius: Optional[float] = None,
-                         material: str = "acciaio", *,
+                         material: Optional[str] = None, *,
                          k_factor: Optional[float] = None) -> DeductionInfo:
         """Accorciamento di piega (a mezzeria) + provenienza. Vedi la
         docstring del modulo per la formula e la scaletta di K. Un `k_factor`

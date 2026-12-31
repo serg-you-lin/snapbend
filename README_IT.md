@@ -9,14 +9,16 @@
 > pubblico per essere letto e valutato, non è open source. Vuoi usarlo?
 > Chiedi — apri una issue o scrivimi.
 
-Motore matematico puro per gli sviluppi piani di pezzi in lamiera: **forme
+Motore per gli sviluppi piani di pezzi in lamiera: **forme
 avvolte** (cono, cilindro) e **profili piegati a pressopiega** (una squadra a L,
 una staffa a U, una Z, un'omega…).
 
-`.develop()` **non ha dipendenze**: fa trigonometria e ritorna un
-`FlatGeometry` — dati Python puri (una lista di entità geometriche in uno schema
-neutro + i valori calcolati). Niente DXF, niente topo. Solo `.to_dxf()` tocca
-[topo](https://github.com/serg-you-lin/topo), e solo se lo chiami tu.
+`.develop()` ritorna un `FlatSheet`, il pezzo piano: la geometria (un `Result` di
+[topo](https://github.com/serg-you-lin/topo)), le pieghe e i valori calcolati. Un pezzo
+piano **letto da un file di taglio** (`snapbend.flat.detect_flat`) è lo stesso
+oggetto: fori, smussi, scarichi, flange allungate ed export in DXF e JSON
+funzionano uguale su tutti e due. Quello che il disegno non dice (spessore,
+materiale, angolo di piega) resta `None` finché non lo dici tu; snapbend non lo inventa.
 
 ```python
 from snapbend import Cone, Cylinder
@@ -34,12 +36,8 @@ flat.to_dxf("cylinder.dxf")
 pip install -e .
 ```
 
-`.develop()` funziona subito, senza altro. Per `.to_dxf()` e `snapbend.flat` serve anche
-[topo](https://github.com/serg-you-lin/topo) dalla 1.2 in su, su PyPI come `g-topo`:
-
-```
-pip install "g-topo[dxf]>=1.2"
-```
+Si porta dietro [topo](https://github.com/serg-you-lin/topo) (dalla 1.2 in su, su PyPI
+come `g-topo`).
 
 ## Le convenzioni che contano
 
@@ -173,14 +171,12 @@ una sua **cartella officina**, fuori dal pacchetto: `snapbend.set_officina(perco
 in uno script, e snapbend legge `<officina>/calibrations/<nome>.json` e
 `<officina>/sheet_thicknesses.json` prima di quelli inclusi (MAP D60).
 
-## Il contratto neutro con topo
+## Sopra topo
 
-`FlatGeometry.entities` è nello stesso schema accettato da
-`topo.load_geometry()` — è il contratto neutro fra i due progetti (la lettura di
-un file di taglio sopra `topo.heal()` — fori, svasature, filettati, pieghe,
-incisioni — sta in `snapbend.flat`, che richiede topo). `snapbend` non
-importa mai topo per il calcolo; topo serve solo a `to_dxf()`. Se non vuoi
-passare da `to_dxf()`, consuma `.entities` / `.meta` / `.bends` direttamente.
+La geometria è di topo, il significato è di snapbend: topo dice "cerchio", snapbend
+dice "foro". I contorni sono fatti di primitive topo e ogni pezzo piano ha un
+`topo.Result` in `flat.result`, per chi vuole proseguire con topo. Le formule di
+piega (`snapbend.rules`) non usano nessuna libreria geometrica.
 
 ## Documentazione
 

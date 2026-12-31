@@ -27,11 +27,11 @@ def read(panel):
     with tempfile.TemporaryDirectory() as folder:
         path = str(Path(folder) / "flat.dxf")
         panel.develop().to_dxf(path, annotate=False)
-        return detect_flat(topo_dxf.load_dxf(path), features="all")
+        return detect_flat(topo_dxf.load_dxf(path), features="all", thickness=T)
 
 
 def drawn(*entities):
-    return detect_flat(topo.load_geometry(list(entities)), features="all")
+    return detect_flat(topo.load_geometry(list(entities)), features="all", thickness=T)
 
 
 def line(p, q):
@@ -96,7 +96,7 @@ class TestReplace(unittest.TestCase):
             for new in SHAPES:
                 with self.subTest(old=old, new=new):
                     result, wanted = read(box(old)), read(box(new))
-                    self.assertIs(replace_reliefs(result, new, thickness=T), result)
+                    self.assertIs(replace_reliefs(result, new), result)
                     got, want = result.clusters[0], wanted.clusters[0]
                     self.assertAlmostEqual(got.area, want.area, places=2)
                     a, b = topo.to_shapely(got.outer), topo.to_shapely(want.outer)
@@ -110,7 +110,7 @@ class TestReplace(unittest.TestCase):
         result = replace_reliefs(read(box(RoundRelief())), OblongRelief(width=4, depth=6))
         with tempfile.TemporaryDirectory() as folder:
             path = str(Path(folder) / "changed.dxf")
-            topo_dxf.to_dxf(result).saveas(path)
+            topo_dxf.to_dxf(result.result).saveas(path)
             again = detect_flat(topo_dxf.load_dxf(path), features="all")
         for corner in find_reliefs(again):
             self.assertAlmostEqual(corner.shape.width, 4, places=2)
@@ -141,7 +141,11 @@ class TestReplace(unittest.TestCase):
     def test_refused_and_untouched(self):
         def beside_a_hole():
             return add_hole(read(box(RoundRelief())), (12, 12), 6)
-        cases = [(lambda: read(box(RoundRelief())), OblongRelief(), "thickness is not known"),
+        def nobody_said():
+            flat = read(box(RoundRelief()))
+            flat.thickness = None
+            return flat
+        cases = [(nobody_said, OblongRelief(), "thickness is not known"),
                  (cross, RoundRelief(), "zone is not known"),
                  (lambda: read(box(RoundRelief())), RoundRelief(diameter=120), "whole wall edge|cross itself"),
                  (beside_a_hole, RoundRelief(diameter=24), "another cut is in the way")]

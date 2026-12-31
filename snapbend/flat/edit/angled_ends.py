@@ -12,17 +12,17 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Tuple
 
 import topo
 from shapely.geometry import LineString
 from shapely.geometry import Point as Point2D
 
-from ...rules.deduction import Calibration
 from ..model import BendingLine
 from ..reliefs import bend_ends, ring, samples
+from ..sheet import FlatSheet
 from ..topo_gaps import near
-from .bend_openings import BendOpening, cut_bends, load_calibration
+from .bend_openings import BendOpening, cut_bends, opening_width
 from .common import check_positive, replace_contours, voids
 
 Point = Tuple[float, float]
@@ -55,30 +55,28 @@ class AngledEnd:
     outline: Tuple[Tuple[Point, ...], Tuple[Point, ...]] = dataclasses.field(repr=False)
 
 
-def find_angled_ends(result: topo.Result, *, thickness: float,
-                     calibration: Union[Calibration, str] = "default",
-                     v_opening: Optional[float] = None) -> List[AngledEnd]:
+def find_angled_ends(flat: FlatSheet, *, v_opening: Optional[float] = None) -> List[AngledEnd]:
     """
     Every end of a bend where the angle of the outline is not 180° and a side
     comes inwards over the die, half its opening on each side of the bend line.
-    `v_opening=None`: the die of the calibration for the thickness; the default
-    one knows none, and without a die the answer is empty. The bends must have
-    been read (`features="all"`). Changes nothing.
+    `v_opening=None`: the die of each bend (`BendResult.cava`), or that of the
+    calibration for the thickness; the default one knows none, and a bend without
+    a die is left out. The bends must have been read (`features="all"`). Changes
+    nothing.
 
     Not listed: an end where both sides go outwards (a corner of a box): nothing
     to open. Raises ValueError on a measure that is not a finite number > 0.
     """
-    check_positive("find_angled_ends", "thickness", thickness)
-    if v_opening is None:
-        v_opening = load_calibration(calibration).v_opening_for_thickness(thickness)
-        if v_opening is None:
-            return []
-    check_positive("find_angled_ends", "v_opening", v_opening)
+    if v_opening is not None:
+        check_positive("find_angled_ends", "v_opening", v_opening)
     found = []
-    for cluster in result.clusters:
+    for cluster in flat.clusters:
         segments, _ = ring(cluster)
         for bend, out, at, index in _outer_ends(cluster, segments):
-            sides = tuple(_clipped(_walk(segments, index, at, out, step), v_opening / 2.0)
+            die = v_opening or _die(flat, bend)
+            if die is None:
+                continue
+            sides = tuple(_clipped(_walk(segments, index, at, out, step), die / 2.0)
                           for step in (1, -1))
             if any(len(side) < 2 for side in sides):
                 continue
@@ -90,37 +88,44 @@ def find_angled_ends(result: topo.Result, *, thickness: float,
     return found
 
 
-def open_angled_ends(result: topo.Result, opening: Optional[BendOpening] = None, *, thickness: float,
-                     calibration: Union[Calibration, str] = "default", v_opening: Optional[float] = None,
-                     at: Optional[Sequence[AngledEnd]] = None) -> topo.Result:
+def _die(flat: FlatSheet, line: BendingLine) -> Optional[float]:
+    if line.bend is not None and line.bend.cava is not None:
+        return line.bend.cava
+    if flat.thickness is None:
+        return None
+    return flat.resolved_calibration().v_opening_for_thickness(flat.known_thickness("find_angled_ends()"))
+
+
+def open_angled_ends(flat: FlatSheet, opening: Optional[BendOpening] = None, *, v_opening: Optional[float] = None,
+                     at: Optional[Sequence[AngledEnd]] = None) -> FlatSheet:
     """
     `opening` cut from the outline along the bend at every end of
     `find_angled_ends()`, or only at those in `at` (some of its answer on this
-    same `result`, for example by `angle`). With `opening=None`, the default,
+    same `flat`, for example by `angle`). With `opening=None`, the default,
     nothing is cut: each one gives a warning only.
 
     The straight sides end at `AngledEnd.end` (plus the overhang), the round end
     of a stadium comes after. The bend line is cut there, its dashes dropped.
 
-    Mutates `result` (`cluster.outer`, `bending_lines`, `warnings`) and returns
+    Mutates `flat` (`cluster.outer`, `bending_lines`, `warnings`) and returns
     it. Warnings: `bend-end-angled` (nothing was asked for),
     `bend-opening-skipped` (another cut in the way, or the part would come
-    apart), `die-unknown` (an opening asked for without a die: nothing is cut).
-    Raises ValueError, with `result` untouched, on a measure not valid.
+    apart), `die-unknown` (an opening asked for, and a bend without a die: nothing
+    is cut there).
+    Raises ValueError, with `flat` untouched, on a measure not valid.
     """
-    ends = find_angled_ends(result, thickness=thickness, calibration=calibration, v_opening=v_opening)
-    if at is not None:
-        ends = list(at)
-    elif opening is not None and v_opening is None and \
-            load_calibration(calibration).v_opening_for_thickness(thickness) is None:
+    result = flat.result
+    ends = find_angled_ends(flat, v_opening=v_opening) if at is None else list(at)
+    width = None if opening is None else opening_width(flat, opening)
+    if at is None and opening is not None and v_opening is None and \
+            any(_die(flat, line) is None for line in flat.bending_lines):
         result.warnings.append(topo.Diagnostic(
             "die-unknown", "no opening at the ends of the bends: pass v_opening, or a calibration with its dies"))
     if opening is None:
         result.warnings.extend(topo.Diagnostic(
             "bend-end-angled", f"the outline makes {e.angle:.1f}° at the end of a bend, "
             f"{e.length:.2f} mm of it over the die", points=[e.at, e.end]) for e in ends)
-        return result
-    width = load_calibration(calibration).opening_width(thickness) if opening.width is None else opening.width
+        return flat
     for end in ends:
         region = _region(end, opening, width)
         try:
@@ -132,7 +137,7 @@ def open_angled_ends(result: topo.Result, opening: Optional[BendOpening] = None,
             continue
         cut_bends(end.cluster, region)
         replace_contours(end.cluster, {id(end.cluster.outer): outer})
-    return result
+    return flat
 
 
 def _outer_ends(cluster: topo.Cluster, segments: list) -> List[tuple]:

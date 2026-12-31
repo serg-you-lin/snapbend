@@ -18,13 +18,13 @@ from snapbend.flat import (
 )
 
 T = 3.0
-DIE = {"thickness": T, "v_opening": 18}     # half of it 9
+DIE = {"v_opening": 18}     # half of it 9
 
 # a base 40 high over the bend (y = 0), the flange below comes in at 30/50 on the left, 45° on the right
 FRAME = [(0, 0), (50, -30), (270, -30), (300, 0), (300, 40), (0, 40)]
 
 
-def part(points=FRAME, bend=((0, 0), (300, 0)), holes=(), turn=0.0):
+def part(points=FRAME, bend=((0, 0), (300, 0)), holes=(), turn=0.0, **sheet):
     c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
 
     def at(p):
@@ -34,7 +34,7 @@ def part(points=FRAME, bend=((0, 0), (300, 0)), holes=(), turn=0.0):
         {"type": "polygon", "points": [at(p) for p in points]},
         {"type": "line", "start": at(bend[0]), "end": at(bend[1]), "role": "bending"},
         *({"type": "circle", "center": at((x, y)), "radius": d / 2} for x, y, d in holes),
-    ]), features="all")
+    ]), features="all", **{"thickness": T, **sheet})
 
 
 def codes(result):
@@ -58,15 +58,18 @@ class TestFind(unittest.TestCase):
 
     def test_the_die(self):
         shop = Calibration({"nome": "x", "cava_per_spessore": {"3": 24}})
-        for options, length in (({"v_opening": 12}, 6.0), ({"calibration": shop}, 12.0)):
-            ends = find_angled_ends(part(), thickness=T, **options)
+        # the caller's, then that of the bend, then the calibration for the thickness
+        of_the_bend = part(calibration=shop).set_bends(90, cava=16)
+        for ends, length in ((find_angled_ends(of_the_bend, v_opening=12), 6.0),
+                             (find_angled_ends(of_the_bend), 8.0),
+                             (find_angled_ends(part(calibration=shop)), 12.0)):
             self.assertAlmostEqual(min(e.length for e in ends), length, places=6)
 
     def test_no_die_nothing(self):
-        self.assertEqual(find_angled_ends(part(), thickness=T), [])
+        self.assertEqual(find_angled_ends(part()), [])
         result = part()
         area = result.clusters[0].outer.area
-        open_angled_ends(result, BendOpening(), thickness=T)
+        open_angled_ends(result, BendOpening())
         self.assertEqual(result.clusters[0].outer.area, area)
         self.assertIn("die-unknown", [w.code for w in result.warnings])
 
@@ -86,7 +89,7 @@ class TestFind(unittest.TestCase):
         self.assertEqual(find_angled_ends(part(slanted), **DIE), [])
 
     def test_nothing_on_a_box(self):
-        flat = BentPanel.box(length=300, width=200, height=50, thickness=T).develop().to_topo_result()
+        flat = BentPanel.box(length=300, width=200, height=50, thickness=T).develop()
         self.assertEqual(find_angled_ends(flat, **DIE), [])
 
     def test_a_flange_shorter_than_the_die(self):
@@ -94,9 +97,10 @@ class TestFind(unittest.TestCase):
         self.assertEqual([round(e.length, 3) for e in ends], [5.0, 5.0])
 
     def test_wrong_measures(self):
-        for bad in ({"thickness": 0}, {"thickness": T, "v_opening": -1}):
-            with self.assertRaises(ValueError):
-                find_angled_ends(part(), **bad)
+        with self.assertRaises(ValueError):
+            find_angled_ends(part(), v_opening=-1)
+        with self.assertRaises(ValueError):
+            find_angled_ends(part(thickness=0))
 
 
 class TestOpen(unittest.TestCase):
@@ -145,7 +149,7 @@ class TestOpen(unittest.TestCase):
     def test_real_drawings(self):
         data = Path(__file__).resolve().parent.parent / "data" / "flat" / "golden"
         for name, count in (("lineette_bastarde.dxf", 4), ("Linee_piegatura.dxf", 14)):
-            result = detect_flat(topo_dxf.load_dxf(str(data / name)), features="all")
+            result = detect_flat(topo_dxf.load_dxf(str(data / name)), features="all", thickness=T)
             bends = [describe_features(c)["bending_lines"] for c in result.clusters]
             self.assertEqual(len(find_angled_ends(result, **DIE)), count)
             open_angled_ends(result, BendOpening(), **DIE)
@@ -157,7 +161,7 @@ class TestOpen(unittest.TestCase):
         result = open_angled_ends(part(), BendOpening(), **DIE)
         with tempfile.TemporaryDirectory() as folder:
             path = str(Path(folder) / "part.dxf")
-            topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False).saveas(path)
+            topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS, allow_invalid=False).saveas(path)
             again = detect_flat(topo_dxf.load_dxf(path), features="all")
         self.assertAlmostEqual(again.clusters[0].outer.area, result.clusters[0].outer.area, places=3)
         self.assertEqual(describe_features(again.clusters[0])["bending_lines"], 1)

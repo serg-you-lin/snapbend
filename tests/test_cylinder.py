@@ -1,6 +1,7 @@
 import math
 import unittest
 
+from shapes import corners, kinds, outer
 from snapbend import Cylinder
 
 
@@ -28,17 +29,17 @@ class TestCylinderMath(unittest.TestCase):
         nominale = Cylinder(outer_diameter=150, height=500, thickness=2).develop()
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, seam_overlap=10).develop()
         self.assertAlmostEqual(flat.meta["width_cut"], nominale.meta["width"] + 10, places=9)
-        xs = [x for x, _ in flat.entities[0]["points"]]
+        xs = [x for x, _ in corners(outer(flat))]
         self.assertAlmostEqual(min(xs), 0.0, places=9)
-        self.assertEqual(len(flat.reference_entities), 1)
+        self.assertEqual(len(flat.reference), 4)
 
     def test_overlap_sfaccettato_sposta_le_pieghe_con_il_foglio(self):
         base = Cylinder(outer_diameter=150, height=500, thickness=2,
                         faceted=True, n_facets=8).develop()
         flat = Cylinder(outer_diameter=150, height=500, thickness=2,
                         faceted=True, n_facets=8, seam_overlap=10).develop()
-        pos_base = sorted(e["start"][0] for e in base.entities if e.get("role") == "bending")
-        pos = sorted(e["start"][0] for e in flat.entities if e.get("role") == "bending")
+        pos_base = sorted(b.start[0] for b in base.bending_lines)
+        pos = sorted(b.start[0] for b in flat.bending_lines)
         for a, b in zip(pos_base, pos):
             self.assertAlmostEqual(b, a + 5.0, places=9)
 
@@ -54,19 +55,19 @@ class TestCylinderMath(unittest.TestCase):
         # D85: flangia in appoggio - il foglio è più basso alle due estremità
         flat = Cylinder(outer_diameter=150, height=500, thickness=2,
                         top_trim=20, bottom_trim=10).develop()
-        ys = [y for _, y in flat.entities[0]["points"]]
+        ys = [y for _, y in corners(outer(flat))]
         self.assertAlmostEqual(min(ys), 10.0, places=9)
         self.assertAlmostEqual(max(ys), 480.0, places=9)
-        self.assertEqual(len(flat.reference_entities), 1)
+        self.assertEqual(len(flat.reference), 4)
 
     def test_trim_sfaccettato_accorcia_anche_le_pieghe(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True,
                         n_facets=8, bottom_trim=10, top_trim=20).develop()
-        pieghe = [e for e in flat.entities if e.get("role") == "bending"]
+        pieghe = flat.bending_lines
         self.assertEqual(len(pieghe), 7)
         for e in pieghe:
-            self.assertAlmostEqual(e["start"][1], 10.0, places=9)
-            self.assertAlmostEqual(e["end"][1], 480.0, places=9)
+            self.assertAlmostEqual(e.start[1], 10.0, places=9)
+            self.assertAlmostEqual(e.end[1], 480.0, places=9)
 
     def test_trim_negativo_o_che_mangia_tutto_solleva(self):
         with self.assertRaises(ValueError):
@@ -77,10 +78,9 @@ class TestCylinderMath(unittest.TestCase):
 
     def test_entity_is_a_polygon(self):
         flat = Cylinder(outer_diameter=150, height=3895, thickness=2).develop()
-        self.assertEqual(len(flat.entities), 1)
-        entity = flat.entities[0]
-        self.assertEqual(entity["type"], "polygon")
-        self.assertEqual(len(entity["points"]), 4)
+        self.assertEqual(len(flat.clusters), 1)
+        self.assertEqual(kinds(outer(flat)), ["LineSeg"] * 4)
+        self.assertEqual(flat.bending_lines, [])
 
     def test_thickness_too_large_raises(self):
         with self.assertRaises(ValueError):
@@ -94,8 +94,8 @@ class TestCylinderMath(unittest.TestCase):
         # default orientation="vertical": nessuno swap — X=circonferenza
         # (width), Y=lunghezza assiale (height), costruzione canonica.
         flat = Cylinder(outer_diameter=150, height=3895, thickness=2).develop()
-        xs = [p[0] for p in flat.entities[0]["points"]]
-        ys = [p[1] for p in flat.entities[0]["points"]]
+        xs = [p[0] for p in corners(outer(flat))]
+        ys = [p[1] for p in corners(outer(flat))]
         self.assertAlmostEqual(max(xs) - min(xs), flat.meta["width"], places=3)
         self.assertAlmostEqual(max(ys) - min(ys), 3895, places=3)
 
@@ -103,8 +103,8 @@ class TestCylinderMath(unittest.TestCase):
         # orientation="horizontal": swap — l'asse lungo (height) va su X,
         # la circonferenza (width) su Y.
         flat = Cylinder(outer_diameter=150, height=3895, thickness=2, orientation="horizontal").develop()
-        xs = [p[0] for p in flat.entities[0]["points"]]
-        ys = [p[1] for p in flat.entities[0]["points"]]
+        xs = [p[0] for p in corners(outer(flat))]
+        ys = [p[1] for p in corners(outer(flat))]
         self.assertAlmostEqual(max(xs) - min(xs), 3895, places=3)
         self.assertAlmostEqual(max(ys) - min(ys), flat.meta["width"], places=3)
 
@@ -126,17 +126,15 @@ class TestCylinderMath(unittest.TestCase):
         # Y=lunghezza — il contorno pieno di riferimento deve essere alto
         # quanto height e largo quanto la circonferenza PIENA (non ridotta).
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, seam_margin=2, orientation="vertical").develop()
-        self.assertEqual(len(flat.reference_entities), 1)
-        ref = flat.reference_entities[0]
-        self.assertEqual(ref["type"], "polygon")
-        ys = [p[1] for p in ref["points"]]
-        xs = [p[0] for p in ref["points"]]
+        self.assertEqual(len(flat.reference), 4)
+        ys = [p[1] for p in corners(flat.reference)]
+        xs = [p[0] for p in corners(flat.reference)]
         self.assertAlmostEqual(max(ys) - min(ys), 500, places=6)
         self.assertAlmostEqual(max(xs) - min(xs), flat.meta["width"], places=6)
 
     def test_no_margin_means_no_reference_lines(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2).develop()
-        self.assertEqual(flat.reference_entities, [])
+        self.assertEqual(flat.reference, [])
 
     def test_margin_too_large_raises(self):
         with self.assertRaises(ValueError):
@@ -229,7 +227,7 @@ class TestCylinderFaceted(unittest.TestCase):
 
     def test_produces_n_minus_one_bending_lines(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True, n_facets=8).develop()
-        bend_lines = [e for e in flat.entities if e.get("role") == "bending"]
+        bend_lines = flat.bending_lines
         self.assertEqual(len(bend_lines), 7)
 
     def test_default_n_facets_is_eight(self):

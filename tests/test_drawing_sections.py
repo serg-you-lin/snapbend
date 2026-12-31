@@ -4,7 +4,7 @@ tests/test_drawing_sections.py
 `find_sections()` su una tavola a viste letta da `topo.heal().outlines()` (MAP.md D69):
 una sezione sta nell'outer di un'isola, in un `loose` chiuso dentro un'altra
 isola, o in due anelli annidati (un tubo: outer + cerchio in `loose`).
-Fixture costruite con `Section` e `topo.load_geometry`, mai con ezdxf.
+Fixture costruite con `Section` e `topo.load_segments`, mai con ezdxf.
 """
 
 import unittest
@@ -12,42 +12,34 @@ import unittest
 import topo
 
 from snapbend.drawing import find_sections
-from snapbend.drawing.sections import _entity
 from snapbend.model.section import Section
-from snapbend.rules.read_section import SheetThicknessTable, read_section
+from snapbend.drawing.read_section import SheetThicknessTable, read_section
 
 TABLE = SheetThicknessTable(thicknesses_mm=[1.0, 2.0, 3.0, 4.0], tolerance_mm=0.2)
 
 
-def _shift(entities, dx, dy):
-    out = []
-    for e in entities:
-        e = {k: v for k, v in e.items() if k != "role"}
-        for key in ("start", "end", "center"):
-            if key in e:
-                e[key] = (e[key][0] + dx, e[key][1] + dy)
-        out.append(e)
-    return out
+def _shift(segments, dx, dy):
+    return [s.translated(dx, dy) for s in segments]
 
 
 def _rectangle(x0, y0, x1, y1):
     pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    return [{"type": "line", "start": pts[i], "end": pts[(i + 1) % 4]} for i in range(4)]
+    return topo.geometry.polygon(pts)
 
 
 def _sheet():
     """Una tavola: L da sola, U dentro un riquadro, un tubo, un rettangolo
     pieno, un foro con smusso dentro il riquadro."""
     entities = []
-    entities += _shift(Section.default("L", [114.0, 114.0], [90.0], 3.0).section().entities, 0, 0)
-    entities += _shift(Section.default("U", [60.0, 110.0, 60.0], [90.0, 90.0], 2.0).section().entities, 400, 0)
+    entities += _shift(Section.default("L", [114.0, 114.0], [90.0], 3.0).section(), 0, 0)
+    entities += _shift(Section.default("U", [60.0, 110.0, 60.0], [90.0, 90.0], 2.0).section(), 400, 0)
     entities += _rectangle(350, -50, 600, 200)
-    entities += [{"type": "circle", "center": (800.0, 0.0), "radius": 75.0},
-                 {"type": "circle", "center": (800.0, 0.0), "radius": 72.0}]
+    entities += [topo.primitives.CircleSeg(center=(800.0, 0.0), radius=75.0),
+                 topo.primitives.CircleSeg(center=(800.0, 0.0), radius=72.0)]
     entities += _rectangle(0, 300, 200, 400)
-    entities += [{"type": "circle", "center": (550.0, 150.0), "radius": 6.0},
-                 {"type": "circle", "center": (550.0, 150.0), "radius": 5.0}]
-    return topo.heal(topo.load_geometry(entities), max_gap=0.5).outlines()
+    entities += [topo.primitives.CircleSeg(center=(550.0, 150.0), radius=6.0),
+                 topo.primitives.CircleSeg(center=(550.0, 150.0), radius=5.0)]
+    return topo.heal(topo.load_segments(entities), max_gap=0.5).outlines()
 
 
 class TestFindSections(unittest.TestCase):
@@ -102,8 +94,8 @@ class TestCustomProfiles(unittest.TestCase):
     def test_invented_profiles_are_found(self):
         for name, (segments, angles, thickness, inner_radius) in CUSTOM.items():
             entities = _shift(Section("x", segments, angles, thickness,
-                                      inner_radius=inner_radius).section().entities, 0, 0)
-            found = find_sections(topo.heal(topo.load_geometry(entities), max_gap=0.5).outlines(), table=TABLE)
+                                      inner_radius=inner_radius).section(), 0, 0)
+            found = find_sections(topo.heal(topo.load_segments(entities), max_gap=0.5).outlines(), table=TABLE)
             with self.subTest(profile=name):
                 self.assertEqual(len(found), 1)
                 reading = found[0].reading
@@ -115,7 +107,7 @@ class TestCustomProfiles(unittest.TestCase):
     def test_flat_plate_is_found_not_bent(self):
         # lamiera senza pieghe: un piatto 200x3 da solo e uno 3x150 dentro un riquadro
         entities = _rectangle(0, 0, 200, 3) + _rectangle(300, 0, 303, 150) + _rectangle(250, -50, 400, 200)
-        result = topo.heal(topo.load_geometry(entities), max_gap=0.5).outlines()
+        result = topo.heal(topo.load_segments(entities), max_gap=0.5).outlines()
         found = sorted(find_sections(result, table=TABLE), key=lambda s: s.reading.centerline_segments)
         self.assertEqual(len(found), 2)
         self.assertEqual([s.reading.centerline_segments for s in found], [[150.0], [200.0]])
@@ -127,10 +119,10 @@ class TestCustomProfiles(unittest.TestCase):
         # un profilo piegato vero (facce parallele, archi concentrici, due
         # tappi) ma spessore 2.5: non è nella tabella, quindi non è lamiera
         entities = _shift(Section("x", [60.0, 80.0, 60.0], [90.0, 270.0], 2.5,
-                                  inner_radius=2.0).section().entities, 0, 0)
-        result = topo.heal(topo.load_geometry(entities), max_gap=0.5).outlines()
+                                  inner_radius=2.0).section(), 0, 0)
+        result = topo.heal(topo.load_segments(entities), max_gap=0.5).outlines()
         self.assertEqual(find_sections(result, table=TABLE), [])
-        reading = read_section([_entity(s) for s in result.clusters[0].outer.segments], table=TABLE)
+        reading = read_section(result.clusters[0].outer.segments, table=TABLE)
         self.assertAlmostEqual(reading.thickness, 2.5, delta=1e-3)
         self.assertTrue(any("not in sheet-thickness table" in n for n in reading.notes))
 

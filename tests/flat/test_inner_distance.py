@@ -51,7 +51,7 @@ class TestMinInnerDistance(unittest.TestCase):
     def test_il_layer_nel_dxf(self):
         doc = _piece()
         result = detect_flat(doc, "holes", min_inner_distance=8.0)
-        out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
+        out = topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)
         self.assertIn(LAYER_INVALID, {e.dxf.layer for e in out.modelspace()})
 
     def test_l_area_netta_non_cambia(self):
@@ -118,7 +118,7 @@ class TestInnerOnTheEdge(unittest.TestCase):
         self.assertEqual([c.cluster_ref for c in result.loose], [1])
 
     def test_it_goes_on_the_invalid_layer(self):
-        out = topo_dxf.to_dxf(self.read(fg.circle(10, center=(-40, 0))), role_styles=ROLE_STYLES, layers=LAYERS)
+        out = topo_dxf.to_dxf(self.read(fg.circle(10, center=(-40, 0))).result, role_styles=ROLE_STYLES, layers=LAYERS)
         self.assertEqual([e.dxf.layer for e in out.modelspace() if e.dxftype() == "CIRCLE"], [LAYER_INVALID])
 
 

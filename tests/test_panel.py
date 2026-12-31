@@ -8,14 +8,15 @@ walls on its sides, the corner reliefs, the design errors it reports.
 import math
 import tempfile
 import unittest
-import warnings
 from pathlib import Path
 
 import topo
 import topo_dxf
 
+from shapes import corners, outer
 from snapbend import (Bend, BentPanel, BentProfile, Calibration, FlatSheet, OblongRelief, PanelSide,
                       RoundRelief, Sheet, SquareRelief, Cone, Cylinder)
+from snapbend.flat import add_hole, chamfer_corners
 
 RELIEFS = (None, RoundRelief(), SquareRelief(), OblongRelief())
 
@@ -30,28 +31,27 @@ def polygon(n, side):
 
 
 def cluster(flat):
-    result = flat.to_topo_result()
-    assert len(result.clusters) == 1 and not result.warnings, result.warnings
-    return result.clusters[0]
+    assert flat.is_valid and len(flat.clusters) == 1 and not flat.warnings, flat.warnings
+    return flat.clusters[0]
 
 
 def quiet(panel):
-    """Developed, failing on any warning."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        return panel.develop()
+    """Developed, with nothing to say about it."""
+    flat = panel.develop()
+    assert not flat.warnings, flat.warnings
+    return flat
 
 
 class TestFlatSheet(unittest.TestCase):
 
     def test_the_outline_as_given(self):
-        flat = FlatSheet(outline=rectangle(300, 200), thickness=2).develop()
+        flat = FlatSheet.from_outline(rectangle(300, 200), thickness=2)
         self.assertAlmostEqual(cluster(flat).area, 60000)
         self.assertEqual(flat.bends, [])
 
     def test_a_concave_outline_and_the_usual_features(self):
         shape = [(0, 0), (100, 0), (100, 50), (50, 50), (50, 100), (0, 100)]
-        flat = FlatSheet(outline=shape, thickness=2).develop().chamfer_corners(10).add_hole((25, 25), 10)
+        flat = add_hole(chamfer_corners(FlatSheet.from_outline(shape, thickness=2), 10), (25, 25), 10)
         self.assertAlmostEqual(cluster(flat).outer.area, 7500 - 5 * 50 + 50, places=6)
 
     def test_every_generator_is_a_sheet_and_takes_names_only(self):
@@ -67,7 +67,7 @@ class TestFlatSheet(unittest.TestCase):
                        dict(outline=[(0, 0), (1, 0)], thickness=1),
                        dict(outline=[(0, 0), (1, 0), (2, 0)], thickness=1)):
             with self.subTest(**kwargs), self.assertRaises(ValueError):
-                FlatSheet(**kwargs).develop()
+                FlatSheet.from_outline(**kwargs)
 
 
 class TestSameAsProfile(unittest.TestCase):
@@ -85,13 +85,13 @@ class TestSameAsProfile(unittest.TestCase):
         panel = quiet(BentPanel(outline=rectangle(base, width), sides=sides, thickness=thickness,
                                 calibration=calibration))
         # the panel stays where its base is, the profile starts at 0
-        shift = min(x for x, _ in panel.entities[0]["points"])
-        moved = sorted((round(x - shift, 9), round(y, 9)) for x, y in panel.entities[0]["points"])
-        self.assertEqual(moved, sorted((round(x, 9), round(y, 9)) for x, y in profile.entities[0]["points"]))
+        shift = min(x for x, _ in corners(outer(panel)))
+        moved = sorted((round(x - shift, 9), round(y, 9)) for x, y in corners(outer(panel)))
+        self.assertEqual(moved, sorted((round(x, 9), round(y, 9)) for x, y in corners(outer(profile))))
 
         def lines(flat, dx):
-            return sorted(tuple(sorted((round(p[0] - dx, 9), round(p[1], 9)) for p in (e["start"], e["end"])))
-                          for e in flat.entities if e["role"] == "bending")
+            return sorted(tuple(sorted((round(p[0] - dx, 9), round(p[1], 9)) for p in (b.start, b.end)))
+                          for b in flat.bending_lines)
         self.assertEqual(lines(panel, shift), lines(profile, 0.0))
         self.assertEqual(sorted(b.deduction for b in panel.bends), sorted(b.deduction for b in profile.bends))
 
@@ -147,7 +147,6 @@ class TestBox(unittest.TestCase):
     def test_oblong_is_a_parabola_in_the_outer(self):
         flat = BentPanel.box(length=300, width=200, height=50, thickness=3,
                              relief=OblongRelief(width=6, depth=10)).develop()
-        self.assertEqual([e["type"] for e in flat.entities if e["type"] in ("spline", "parabola")], ["parabola"] * 4)
         outer = cluster(flat).outer
         arches = [s for s in outer.segments if isinstance(s, topo.primitives.ParabolaSeg)]
         self.assertEqual(len(arches), 4)
@@ -177,8 +176,7 @@ class TestBox(unittest.TestCase):
             with self.subTest(relief=relief):
                 flat = quiet(BentPanel.from_external(outline=rectangle(300, 200), sides=sides, thickness=2,
                                                      short_margin=0.5, relief=relief))
-                points = [p for e in flat.entities if e["role"] == "outer"
-                          for p in (e.get("points") or [e[k] for k in ("start", "end") if k in e])]
+                points = [p for s in outer(flat) for p in s.endpoints()]
                 low, left = min(y for _, y in points), min(x for x, _ in points)
                 # drawn on the base from (0, 0): the outer faces are there
                 self.assertAlmostEqual(min(x for x, y in points if y == low), 0.0)
@@ -191,8 +189,7 @@ class TestBox(unittest.TestCase):
         flat = quiet(BentPanel.from_external(
             outline=rectangle(300, 200), thickness=2, **margins,
             sides=[PanelSide(flanges=[50], covers=covers and k % 2 == 0) for k in range(4)]))
-        points = [p for e in flat.entities if e["role"] == "outer"
-                  for p in (e.get("points") or [e[k] for k in ("start", "end") if k in e])]
+        points = [p for s in outer(flat) for p in s.endpoints()]
         low, right = min(y for _, y in points), max(x for x, _ in points)
         along_x = [x for x, y in points if abs(y - low) < 1e-9]
         along_y = [y for x, y in points if abs(x - right) < 1e-9]
@@ -213,8 +210,7 @@ class TestBox(unittest.TestCase):
                 outline=rectangle(300, 200), thickness=2, short_margin=margin,
                 sides=[PanelSide(flanges=[50, 20], lip="full" if k % 2 == 0 else "short")
                        for k in range(4)]))
-            points = [p for e in flat.entities if e["role"] == "outer"
-                      for p in (e.get("points") or [e[k] for k in ("start", "end") if k in e])]
+            points = [p for s in outer(flat) for p in s.endpoints()]
             right = max(x for x, _ in points)
             edge = [y for x, y in points if abs(x - right) < 1e-9]
             lengths.append(max(edge) - min(edge))
@@ -239,7 +235,7 @@ class TestBox(unittest.TestCase):
         x, y = side.point(x=30, distance=10, measured_from="end")
         self.assertAlmostEqual(x, 30)
         self.assertAlmostEqual(y, cluster(flat).outer.bbox[1] + 10)
-        flat.add_hole((x, y), 6)
+        add_hole(flat, (x, y), 6)
         self.assertEqual(len(cluster(flat).features("holes")), 1)
 
 
@@ -273,11 +269,11 @@ class TestDesignErrors(unittest.TestCase):
             sides=[PanelSide(flanges=[50.0, depth], lip=kind) for kind in kinds])
 
     def test_two_whole_lips_overlap(self):
-        with self.assertWarnsRegex(UserWarning, "lip of side 0 and lip of side 1 overlap"):
-            flat = self.lips("full", "full", "full", "full").develop()
+        flat = self.lips("full", "full", "full", "full").develop()
+        self.assertRegex(flat.warnings[0].message, "lip of side 0 and lip of side 1 overlap")
         self.assertEqual(len(flat.warnings), 4)
         # 20 deep, less the 2 of the wall: 18 x 18 at each corner
-        self.assertIn("(324.0 mm2", flat.warnings[0])
+        self.assertIn("(324.0 mm2", flat.warnings[0].message)
         self.assertIn("overlap", flat.meta["WARNING"])
 
     def test_one_short_or_both_mitred_do_not(self):
@@ -287,17 +283,16 @@ class TestDesignErrors(unittest.TestCase):
 
     def test_lips_of_opposite_sides(self):
         # 200 wide, two lips of 110: they cross in the middle
-        with self.assertWarnsRegex(UserWarning, "lip of side 0 and lip of side 2 overlap"):
-            BentPanel.from_external(outline=rectangle(300, 200), thickness=2, sides=[
+        flat = BentPanel.from_external(outline=rectangle(300, 200), thickness=2, sides=[
                 PanelSide(flanges=[50.0, 110.0]), None, PanelSide(flanges=[50.0, 110.0]), None]).develop()
+        self.assertRegex(flat.warnings[0].message, "lip of side 0 and lip of side 2 overlap")
 
     def test_a_lip_over_a_lower_wall_is_fine_and_through_a_higher_one_is_not(self):
         def panel(height):
             return BentPanel.from_external(outline=rectangle(300, 100), thickness=2, sides=[
                 PanelSide(flanges=[50.0, 120.0]), None, PanelSide(flanges=[height]), None])
         self.assertEqual(quiet(panel(40.0)).warnings, [])
-        with self.assertWarnsRegex(UserWarning, "lip of side 0 and wall of side 2"):
-            panel(60.0).develop()
+        self.assertRegex(panel(60.0).develop().warnings[0].message, "lip of side 0 and wall of side 2")
 
     def test_refuses(self):
         wall = PanelSide(flanges=[50.0])

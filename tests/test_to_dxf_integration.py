@@ -1,49 +1,41 @@
 """
 test_to_dxf_integration.py
 ----------------------------
-Verifica l'integrazione con topo — FlatGeometry.to_dxf() end-to-end. Salta
-automaticamente se topo non è installato a fianco (vedi README).
+Verifica l'integrazione con topo — FlatSheet.to_dxf() end-to-end.
 """
 
 import unittest
 
-try:
-    import topo  # noqa: F401
-    TOPO_AVAILABLE = True
-except ImportError:
-    TOPO_AVAILABLE = False
-
 from snapbend import Bend, BentProfile, Cone, Cylinder
 
 
-@unittest.skipUnless(TOPO_AVAILABLE, "topo non installato — pip install -e ../dxf-forge")
 class TestToDxfIntegration(unittest.TestCase):
 
-    def test_cone_to_topo_result(self):
+    def test_cone(self):
         flat = Cone(top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2).develop()
-        result = flat.to_topo_result()
+        result = flat.result
         self.assertTrue(result.is_valid, result.errors)
         self.assertEqual(len(result.clusters), 1)
 
-    def test_cylinder_to_topo_result(self):
+    def test_cylinder(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2).develop()
-        result = flat.to_topo_result()
+        result = flat.result
         self.assertTrue(result.is_valid, result.errors)
         self.assertEqual(len(result.clusters), 1)
 
-    def test_bent_profile_to_topo_result_detects_bending_line(self):
+    def test_bent_profile_detects_bending_line(self):
         flat = BentProfile(
             flanges=[50, 80], bends=[Bend(angle=90, radius=3)],
             thickness=2, width=200,
         ).develop()
-        result = flat.to_topo_result()
+        result = flat.result
         self.assertTrue(result.is_valid, result.errors)
         self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 1)
 
     def test_faceted_cylinder_detects_seven_bending_lines(self):
         flat = Cylinder(outer_diameter=150, height=500, thickness=2, faceted=True, n_facets=8).develop()
-        result = flat.to_topo_result()
+        result = flat.result
         self.assertTrue(result.is_valid, result.errors)
         self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 7)
@@ -53,7 +45,7 @@ class TestToDxfIntegration(unittest.TestCase):
             top_outer_diameter=200, bottom_outer_diameter=150, height=100, thickness=2,
             faceted=True, n_facets=8,
         ).develop()
-        result = flat.to_topo_result()
+        result = flat.result
         self.assertTrue(result.is_valid, result.errors)
         self.assertEqual(len(result.clusters), 1)
         self.assertEqual(len(result.clusters[0].features("bending_lines")), 7)

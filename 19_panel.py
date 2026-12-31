@@ -4,12 +4,9 @@
 Sheets with walls on their sides (MAP.md D104, D105): the same box with each corner
 relief, a wall that covers its neighbours, lips, an octagon, a flat sheet with
 no bends; then a design error, two lips that end up in the same place.
-
-Needs topo installed.
 """
 
 import math
-import warnings
 from pathlib import Path
 
 from snapbend import BentPanel, FlatSheet, OblongRelief, PanelSide, RoundRelief, SquareRelief
@@ -27,7 +24,7 @@ def octagon(across: float):
 
 
 def panels():
-    yield FlatSheet(outline=BASE, thickness=3, label="01_flat_sheet")
+    yield FlatSheet.from_outline(BASE, thickness=3, label="01_flat_sheet")
     yield BentPanel.box(**BOX, relief=RoundRelief(), label="02_box_round")
     yield BentPanel.box(**BOX, relief=SquareRelief(), label="03_box_square")
     yield BentPanel.box(**BOX, relief=OblongRelief(), label="04_box_oblong")
@@ -48,14 +45,13 @@ def panels():
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    warnings.simplefilter("ignore")       # the design errors are printed from flat.warnings
     for sheet in panels():
-        flat = sheet.develop()
+        flat = sheet if isinstance(sheet, FlatSheet) else sheet.develop()
         flat.to_dxf(str(OUT_DIR / f"{flat.label}.dxf"))
         print(f"{flat.label}: {flat.meta['flat_length']:.2f} x {flat.meta['flat_width']:.2f}, "
               f"{len(flat.bends)} bends")
-        for text in flat.warnings:
-            print(f"    WARNING: {text}")
+        for warning in flat.warnings:
+            print(f"    WARNING: {warning.message}")
     print(f"Files in: {OUT_DIR}")
 
 

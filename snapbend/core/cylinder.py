@@ -70,12 +70,17 @@ identiche per un poligono regolare).
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
-from ..model.geometry import FlatGeometry, swap_xy, _check_orientation, resolve_outer_diameter, resolve_seam_gap, check_end_trims
+import topo
+
+from ..flat.build import flat_from_segments
+from ..flat.sheet import FlatSheet
+from ..model.sheet import Sheet
 from .bend import resolve_facet_bend
-from .sheet import Sheet
+from .orientation import check_orientation, swap_xy
+from .wrapped import check_end_trims, resolve_outer_diameter, resolve_seam_gap
 
 
 @dataclass(kw_only=True)
@@ -97,8 +102,8 @@ class Cylinder(Sheet):
     facet_k_factor: Optional[float] = None      # esplicito -> batte la calibrazione, non un misurato (MAP.md D97)
     label: str = "cylinder"
 
-    def develop(self) -> FlatGeometry:
-        """Calcola il rettangolo di sviluppo (liscio o sfaccettato) e ritorna un FlatGeometry."""
+    def develop(self) -> FlatSheet:
+        """Calcola il rettangolo di sviluppo (liscio o sfaccettato) e ritorna un `FlatSheet`."""
         if self.thickness < 0:
             raise ValueError("thickness non può essere negativo.")
         outer_diameter = resolve_outer_diameter(
@@ -118,7 +123,7 @@ class Cylinder(Sheet):
                 "usane solo uno (sector_angle esplicito, o split per una "
                 "frazione uguale del giro)."
             )
-        _check_orientation(self.orientation)
+        check_orientation(self.orientation)
         if self.faceted and self.n_facets < 3:
             raise ValueError("n_facets deve essere almeno 3.")
 
@@ -157,37 +162,21 @@ class Cylinder(Sheet):
         # Y = lunghezza assiale: i trim tolgono alle due estremità (D85),
         # lo sviluppo nominale (riferimento) resta alto `height`.
         y0, y1 = self.bottom_trim, self.height - self.top_trim
-        entities = [{
-            "type": "polygon",
-            "points": [
-                (x0, y0), (x0 + cut_width, y0),
-                (x0 + cut_width, y1), (x0, y1),
-            ],
-            "role": "outer",
-        }]
-        for pos in bend_lines:
-            entities.append({
-                "type": "line", "start": (pos, y0), "end": (pos, y1), "role": "bending",
-            })
+        outer = topo.geometry.polygon([(x0, y0), (x0 + cut_width, y0), (x0 + cut_width, y1), (x0, y1)])
+        bend_ends = [topo.primitives.LineSeg(start=(pos, y0), end=(pos, y1)) for pos in bend_lines]
 
-        reference_entities = []
+        reference = []
         if gap != 0 or self.top_trim or self.bottom_trim:
-            reference_entities = [{
-                "type": "polygon",
-                "points": [
-                    (shift, 0.0), (shift + width, 0.0),
-                    (shift + width, self.height), (shift, self.height),
-                ],
-            }]
+            reference = topo.geometry.polygon([(shift, 0.0), (shift + width, 0.0),
+                                 (shift + width, self.height), (shift, self.height)])
 
         if self.orientation == "horizontal":
-            entities = swap_xy(entities)
-            reference_entities = swap_xy(reference_entities)
+            outer, reference = swap_xy(outer), swap_xy(reference)
+            bend_ends = swap_xy(bend_ends)
 
         meta = {
             "outer_diameter": outer_diameter,
             "height": self.height,
-            "thickness": self.thickness,
             "seam_margin": self.seam_margin,
             "seam_overlap": self.seam_overlap,
             "top_trim": self.top_trim,
@@ -198,13 +187,8 @@ class Cylinder(Sheet):
             "width": width,
             "width_cut": cut_width,
             **extra_meta,
-            **self._order_meta(),
         }
-
-        return FlatGeometry(
-            entities=entities, label=self.label, meta=meta,
-            reference_entities=reference_entities, bends=bends,
-        )
+        return flat_from_segments(self, outer, bend_ends, bends, meta=meta, reference=reference)
 
     # ------------------------------------------------------------------
 
@@ -231,15 +215,14 @@ class Cylinder(Sheet):
 
         if self.facet_bend_radius is not None and self.facet_bend_radius <= 0:
             raise ValueError("facet_bend_radius deve essere maggiore di zero.")
-        calibration = self._resolved_calibration()
+        calibration = self.resolved_calibration()
         bend_radius, k, bend_result = resolve_facet_bend(
             calibration, self.thickness, exterior_angle,
             self.facet_bend_radius, self.facet_k_factor, self.material,
         )
         bend_allowance = bend_result.bend_allowance
-        # Tutte le N-1 faccette sono identiche (poligono regolare) - un
-        # solo BendResult calcolato, ripetuto.
-        bends = [bend_result for _ in range(max(n - 1, 0))]
+        # Le N-1 pieghe sono identiche (poligono regolare), ma ognuna è un oggetto suo.
+        bends = [replace(bend_result) for _ in range(max(n - 1, 0))]
 
         cum = 0.0
         bend_positions = []

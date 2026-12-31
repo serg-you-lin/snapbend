@@ -16,9 +16,10 @@ import math
 import random
 import unittest
 
-from snapbend.model.geometry import polar_point
+import topo
+
 from snapbend.model.section import Section
-from snapbend.rules.read_section import SheetThicknessTable, read_section
+from snapbend.drawing.read_section import SheetThicknessTable, read_section
 
 SHAPES = {
     "L": ([114.0, 114.0], [90.0]),
@@ -36,8 +37,17 @@ def _canonical(segments, angles):
     return min(fwd, rev, key=lambda pair: (pair[0], pair[1]))
 
 
+def polar_point(radius, angle_deg):
+    a = math.radians(angle_deg)
+    return radius * math.cos(a), radius * math.sin(a)
+
+
+def _segments(entities):
+    return [e.segment for e in topo.load_geometry(entities).edges]
+
+
 def _polygon(pts):
-    return [{"type": "line", "start": pts[i], "end": pts[(i + 1) % len(pts)]} for i in range(len(pts))]
+    return topo.geometry.polygon(pts)
 
 
 class TestReadSection(unittest.TestCase):
@@ -46,7 +56,7 @@ class TestReadSection(unittest.TestCase):
         for shape, (segments, angles) in SHAPES.items():
             for thickness in THICKNESSES:
                 d = Section.default(shape, segments, angles, thickness)
-                reading = read_section(d.section().entities)
+                reading = read_section(d.section())
                 with self.subTest(section=d.name()):
                     self.assertTrue(reading.is_sheet_metal, reading.notes)
                     self.assertTrue(reading.is_bent, reading.notes)
@@ -65,10 +75,10 @@ class TestReadSection(unittest.TestCase):
         # Un contorno di topo arriva come anello testa-coda, non nell'ordine
         # di Section: la lettura deve essere la stessa con le entità rimescolate.
         for shape, (segments, angles) in SHAPES.items():
-            entities = Section.default(shape, segments, angles, 3.0).section().entities
-            expected = read_section(entities)
+            outline = Section.default(shape, segments, angles, 3.0).section()
+            expected = read_section(outline)
             for seed in range(20):
-                shuffled = list(entities)
+                shuffled = list(outline)
                 random.Random(seed).shuffle(shuffled)
                 reading = read_section(shuffled)
                 with self.subTest(shape=shape, seed=seed):
@@ -105,7 +115,7 @@ class TestReadSection(unittest.TestCase):
             {"type": "line", "start": (200, 3), "end": (0, 3)},
             {"type": "line", "start": (0, 3), "end": (0, 0)},
         ]
-        reading = read_section(rect)
+        reading = read_section(_segments(rect))
         self.assertTrue(reading.is_sheet_metal)
         self.assertFalse(reading.is_bent)
         self.assertAlmostEqual(reading.thickness, 3.0, delta=1e-3)
@@ -119,13 +129,13 @@ class TestReadSection(unittest.TestCase):
         ]
         table = SheetThicknessTable(thicknesses_mm=[1.0, 2.0, 3.0, 4.0],
                                     tolerance_mm=0.2)
-        reading = read_section(rect, table=table)
+        reading = read_section(_segments(rect), table=table)
         self.assertFalse(reading.is_sheet_metal)
 
     def test_angle_sign_survives_down_bend(self):
         # Z has one up (90) and one down (270) bend
         d = Section.default("Z", [60.0, 100.0, 50.0], [90.0, 270.0], 3.0)
-        reading = read_section(d.section().entities)
+        reading = read_section(d.section())
         self.assertIn(270.0, [round(a) % 360 for a in reading.angles])
         self.assertIn(90.0, [round(a) % 360 for a in reading.angles])
 
@@ -138,7 +148,7 @@ class TestReadSection(unittest.TestCase):
             {"type": "circle", "center": (0.0, 0.0), "radius": outer_r},
             {"type": "circle", "center": (0.0, 0.0), "radius": outer_r - thickness},
         ]
-        reading = read_section(circles)
+        reading = read_section(_segments(circles))
         self.assertTrue(reading.is_sheet_metal, reading.notes)
         self.assertTrue(reading.is_bent, reading.notes)
         self.assertAlmostEqual(reading.thickness, thickness, delta=1e-3)
@@ -151,13 +161,13 @@ class TestReadSection(unittest.TestCase):
             {"type": "circle", "center": (0.0, 0.0), "radius": 75.0},
             {"type": "circle", "center": (0.0, 0.0), "radius": 72.0},
         ]
-        reading = read_section(circles)
+        reading = read_section(_segments(circles))
         self.assertEqual(reading.centerline_segments, [])
         self.assertEqual(reading.angles, [])
         self.assertTrue(any("centerline not recovered" in n for n in reading.notes))
 
     def test_single_circle_is_too_few_edges(self):
-        reading = read_section([{"type": "circle", "center": (0.0, 0.0), "radius": 75.0}])
+        reading = read_section(_segments([{"type": "circle", "center": (0.0, 0.0), "radius": 75.0}]))
         self.assertFalse(reading.is_sheet_metal)
         self.assertFalse(reading.is_bent)
 
@@ -178,7 +188,7 @@ class TestReadSection(unittest.TestCase):
              "end": polar_point(r_out, -half_angle)},
         ]
         table = SheetThicknessTable(thicknesses_mm=[1.0, 2.0, 3.0, 4.0], tolerance_mm=0.2)
-        reading = read_section(entities, table=table)
+        reading = read_section(_segments(entities), table=table)
         self.assertTrue(reading.is_sheet_metal, reading.notes)
         self.assertTrue(reading.is_bent, reading.notes)
         self.assertAlmostEqual(reading.thickness, thickness, delta=1e-3)
@@ -218,7 +228,7 @@ class TestSectionWithStub(unittest.TestCase):
         for seed in range(10):
             entities = _l_with_stub()
             random.Random(seed).shuffle(entities)
-            reading = read_section(entities)
+            reading = read_section(_segments(entities))
             with self.subTest(seed=seed):
                 self.assertTrue(reading.is_bent, reading.notes)
                 self.assertAlmostEqual(reading.thickness, 3.0, delta=1e-3)
@@ -228,7 +238,7 @@ class TestSectionWithStub(unittest.TestCase):
                 self.assertTrue(any("one face" in n for n in reading.notes))
 
     def test_bend_read_even_if_the_outer_arc_is_covered(self):
-        reading = read_section(_l_with_stub())
+        reading = read_section(_segments(_l_with_stub()))
         self.assertEqual(len(reading.bends), 1)
         bend = reading.bends[0]
         self.assertAlmostEqual(bend.angle, 90.0, delta=1e-6)
@@ -236,7 +246,7 @@ class TestSectionWithStub(unittest.TestCase):
 
     def test_bends_also_on_a_clean_section(self):
         d = Section.default("U", [60.0, 110.0, 60.0], [90.0, 90.0], 3.0)
-        reading = read_section(d.section().entities)
+        reading = read_section(d.section())
         self.assertEqual([round(b.angle) for b in reading.bends], [90, 90])
         self.assertFalse(any("one face" in n for n in reading.notes))
 
@@ -246,7 +256,7 @@ class TestSectionWithStub(unittest.TestCase):
         entities = [e for e in _l_with_stub() if not (e["type"] == "arc" and e["radius"] == 3.0)]
         entities += [{"type": "line", "start": (6.0, 3.0), "end": (3.0, 3.0)},
                      {"type": "line", "start": (3.0, 3.0), "end": (3.0, 6.0)}]
-        reading = read_section(entities)
+        reading = read_section(_segments(entities))
         self.assertEqual(reading.centerline_segments, [])
         self.assertTrue(any("one face" in n for n in reading.notes))
         self.assertEqual(reading.bends, [])
@@ -271,7 +281,7 @@ class TestSectionWithAPartInTheCorner(unittest.TestCase):
     ]
 
     def test_l_read_from_its_outer_face(self):
-        reading = read_section(self.ENTITIES)
+        reading = read_section(_segments(self.ENTITIES))
         self.assertTrue(reading.is_sheet_metal, reading.notes)
         self.assertTrue(reading.is_bent, reading.notes)
         self.assertAlmostEqual(reading.thickness, 4.0, delta=1e-3)

@@ -12,7 +12,7 @@ import math
 import unittest
 
 import topo
-from snapbend.flat import detect_flat, widen_gaps
+from snapbend.flat import FlatSheet, detect_flat, widen_gaps
 
 fg = topo.geometry
 BSpline = topo.primitives.BSplineSeg
@@ -50,11 +50,11 @@ def _slot(cx: float, cy: float, half_w: float, length: float = 10.0) -> BSpline:
     return _closed_clamped([(cx + x, cy + y) for x, y in ring], 3)
 
 
-def _result(*inners) -> topo.Result:
+def _result(*inners) -> FlatSheet:
     segments = fg.rectangle(100, 100)
     for s in inners:
         segments += s if isinstance(s, list) else [s]
-    return topo.heal(topo.load_segments(segments)).faces()
+    return FlatSheet(result=topo.heal(topo.load_segments(segments)).faces())
 
 
 def _narrowest(cluster) -> float:
@@ -139,15 +139,15 @@ class TestHolesNeverMove(unittest.TestCase):
         # 5 mm above and below; up to D109 it came out at 8 and 2, on the edge, or out of the part
         for min_gap in (8, 10, 12):
             with self.subTest(min_gap):
-                self.assertUnmoved(topo.heal(topo.load_segments(
-                    fg.rectangle(200, 30) + fg.circle(10))).faces(), min_gap)
+                self.assertUnmoved(FlatSheet(result=topo.heal(topo.load_segments(
+                    fg.rectangle(200, 30) + fg.circle(10))).faces()), min_gap)
 
     def test_window_with_no_room(self):
-        self.assertUnmoved(topo.heal(topo.load_segments(
-            fg.rectangle(80, 80) + fg.rectangle(40, 40))).faces(), 45)
+        self.assertUnmoved(FlatSheet(result=topo.heal(topo.load_segments(
+            fg.rectangle(80, 80) + fg.rectangle(40, 40))).faces()), 45)
 
     def test_a_gap_exactly_as_asked_is_no_warning(self):
-        r = topo.heal(topo.load_segments(fg.rectangle(200, 30) + fg.circle(10))).faces()
+        r = FlatSheet(result=topo.heal(topo.load_segments(fg.rectangle(200, 30) + fg.circle(10))).faces())
         widen_gaps(r, 5.0)
         self.assertEqual(_codes(r), [])
 

@@ -50,7 +50,7 @@ def _run_pipeline(dxf_path: Path) -> tuple:
         dxf_path, explode_inserts=True, role_rules=topo.name_rules(SPECIAL_LAYERS),
     )
     result = detect_flat(source_doc, features="all", bending_tolerance=0.2, label=dxf_path.stem, source_file=dxf_path.name)
-    doc_out = topo_dxf.to_dxf(result, role_styles=ROLE_STYLES, layers=LAYERS)
+    doc_out = topo_dxf.to_dxf(result.result, role_styles=ROLE_STYLES, layers=LAYERS)
 
     return source_doc, doc_out, result
 
@@ -160,7 +160,7 @@ class TestLayerSplit(unittest.TestCase):
         cls.output_dir = tempfile.mkdtemp()
         # un Result per parte, poi ognuno nel suo DXF (topo D129)
         drawings = [topo_dxf.to_dxf(part, role_styles=ROLE_STYLES, layers=LAYERS)
-                    for part in topo.split(cls.result).pieces]
+                    for part in topo.split(cls.result.result).pieces]
         cls.generated = []
         for i, drawing in enumerate(drawings):
             path = str(Path(cls.output_dir) / f"child_{i:03d}.dxf")
@@ -227,7 +227,7 @@ class TestLineetteSpurie(unittest.TestCase):
 
         src_doc = topo_dxf.load_dxf(cls.dxf_path, explode_inserts=True)
         cls.result = detect_flat(src_doc, features="all", label=cls.dxf_path.stem, source_file=cls.dxf_path.name)
-        cls.msp = topo_dxf.to_dxf(cls.result, role_styles=ROLE_STYLES, layers=LAYERS).modelspace()
+        cls.msp = topo_dxf.to_dxf(cls.result.result, role_styles=ROLE_STYLES, layers=LAYERS).modelspace()
 
     def test_un_solo_part(self):
         self.assertEqual(len(self.result.clusters), 1, "Atteso 1 cluster")
